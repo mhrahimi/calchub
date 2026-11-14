@@ -54,7 +54,7 @@ export function HeroResult({
     </>
   )
   return (
-    <section className={cn('calc-hero', companion && 'has-companion')} aria-labelledby={titleId}>
+    <section className={cn('calc-hero', companion ? 'has-companion' : undefined)} aria-labelledby={titleId}>
       <div className="calc-eyebrow">
         <span>{eyebrow}</span>
         {eyebrowRight && <span>{eyebrowRight}</span>}
