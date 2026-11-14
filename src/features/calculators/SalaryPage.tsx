@@ -93,20 +93,21 @@ export default function SalaryPage() {
             <MetricRow label={perLabel} value={formatResultCurrency(r.convertedAmount)} />
           </Panel>
           <BracketLadder
-            title="Federal tax brackets"
-            taxableIncome={r.taxableIncome}
-            slices={r.federalBreakdown}
-          />
-          <BracketLadder
-            title="State / provincial brackets"
-            taxableIncome={r.regionalTaxableIncome}
-            slices={r.regionalBreakdown}
-            kind={r.regionalTaxKind}
-            emptyLabel={
-              input.country === 'CA'
-                ? 'No provincial income tax modeled for this selection.'
-                : 'No state income tax in this jurisdiction.'
-            }
+            federal={{
+              taxableIncome: r.taxableIncome,
+              tax: r.federalTax,
+              slices: r.federalBreakdown,
+            }}
+            regional={{
+              taxableIncome: r.regionalTaxableIncome,
+              tax: r.regionalTax,
+              slices: r.regionalBreakdown,
+              kind: r.regionalTaxKind,
+              emptyLabel:
+                input.country === 'CA'
+                  ? 'No provincial income tax modeled for this selection.'
+                  : 'No state income tax in this jurisdiction.',
+            }}
           />
           <p className="text-xs text-text-muted pt-2">
             Tax year {input.taxYear ?? 2026} estimate — not a tax return.
