@@ -4,6 +4,7 @@ import { calculateIncomeTax } from '@/calculators/tax/incomeTax/calculate'
 import type { CalculationExplanation, ChartData, TableData } from '@/calculators/types'
 import type { PayFrequency, SalaryInput, SalaryResult } from './types'
 import { FREQ_LABELS, FREQ_OPTIONS } from './frequencies'
+import { buildTaxBracketAnalysis } from './brackets'
 
 function periodsPerYear(freq: PayFrequency, hoursPerWeek = 40, weeksPerYear = 52): number {
   switch (freq) {
@@ -81,6 +82,15 @@ export function calculateSalary(input: SalaryInput): SalaryResult {
 
   const estimatedNetAnnual = round2(annualGross - pretax - tax.totalTax - payroll.total)
   const takeHomeRate = annualGross > 0 ? estimatedNetAnnual / annualGross : 0
+  const bracketAnalysis = buildTaxBracketAnalysis({
+    country,
+    jurisdictionId,
+    taxYear: year,
+    filingStatus,
+    annualGross,
+    pretaxDeductions: pretax,
+    useStandardDeduction: country === 'US',
+  })
   const waterfall = [
     { label: 'Gross', amount: annualGross },
     { label: 'Federal tax', amount: -tax.federalTax },
@@ -110,6 +120,9 @@ export function calculateSalary(input: SalaryInput): SalaryResult {
     federalBreakdown: tax.federalBreakdown,
     regionalBreakdown: tax.regionalBreakdown,
     regionalTaxKind,
+    taxRateCurve: bracketAnalysis.rateCurve,
+    taxRateMarker: bracketAnalysis.marker,
+    combinedBrackets: bracketAnalysis.combinedBrackets,
     waterfall,
     taxConfigVersion: TAX_CONFIG_VERSION,
     coverage: {

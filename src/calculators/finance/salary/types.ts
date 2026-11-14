@@ -1,5 +1,6 @@
 import type { TaxCountry, FilingStatus } from '@/tax/types'
 import type { IncomeTaxResult } from '@/calculators/tax/incomeTax/types'
+import type { CombinedBracketRow, TaxRatePoint } from './brackets'
 
 /** @deprecated Conversion-only mode removed; take-home always includes frequency conversion. */
 export type SalaryMode = 'conversion' | 'take-home'
@@ -47,6 +48,9 @@ export interface SalaryResult {
   federalBreakdown: BracketSlice[]
   regionalBreakdown: BracketSlice[]
   regionalTaxKind: 'progressive' | 'flat' | 'none'
+  taxRateCurve: TaxRatePoint[]
+  taxRateMarker: TaxRatePoint
+  combinedBrackets: CombinedBracketRow[]
   waterfall: { label: string; amount: number }[]
   taxConfigVersion?: string
   coverage?: IncomeTaxResult['coverage']

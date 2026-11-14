@@ -72,9 +72,15 @@ describe('salary', () => {
     expect(r.federalBreakdown.length).toBeGreaterThan(0)
     expect(r.waterfall?.length).toBeGreaterThan(3)
     expect(r.takeHomeRate).toBeGreaterThan(0.5)
+    expect(r.taxRateCurve.length).toBeGreaterThan(5)
+    expect(r.taxRateMarker.gross).toBe(100000)
+    expect(r.taxRateMarker.regional).toBe(0)
+    expect(r.taxRateMarker.total).toBeCloseTo(r.federalTax / 100000, 3)
+    expect(r.combinedBrackets.some((row) => row.current)).toBe(true)
+    expect(r.combinedBrackets.every((row) => row.regionalRate === 0)).toBe(true)
   })
 
-  it('estimates take-home for Canada Ontario', () => {
+  it('estimates take-home for Canada Ontario with combined bracket shares', () => {
     const r = calculateSalary({
       amount: 80000,
       fromFrequency: 'annual',
@@ -86,6 +92,11 @@ describe('salary', () => {
     expect(r.regionalTax).toBeGreaterThan(0)
     expect(r.payrollTotal).toBeGreaterThan(0)
     expect(r.regionalTaxKind).toBe('progressive')
+    expect(r.taxRateMarker.total).toBeCloseTo((r.federalTax + r.regionalTax) / 80000, 3)
+    const current = r.combinedBrackets.find((row) => row.current)
+    expect(current).toBeTruthy()
+    expect((current?.federalShare ?? 0) + (current?.regionalShare ?? 0)).toBeCloseTo(1, 5)
+    expect(current?.cumulativeTax).toBeCloseTo(r.federalTax + r.regionalTax, 0)
   })
 
   it('builds a pie composition chart and a humanized frequency table', () => {

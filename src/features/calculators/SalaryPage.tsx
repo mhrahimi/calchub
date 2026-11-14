@@ -2,6 +2,8 @@ import { useState } from 'react'
 import { Banknote, CalendarDays } from 'lucide-react'
 import { CalculatorLayout } from '@/components/calculator/CalculatorLayout'
 import { BracketLadder } from '@/components/calculator/BracketLadder'
+import { ChartPanel } from '@/components/calculator/ChartPanel'
+import { DataTable } from '@/components/calculator/DataTable'
 import { CalcSection, HeroResult, KeyMetrics, Note, Panel } from '@/components/calculator/sections'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
@@ -48,6 +50,7 @@ export default function SalaryPage() {
     buildCharts: buildSalaryCharts,
     buildTable: buildSalaryTable,
     live: true,
+    ownsCharts: true,
     csvFilename: 'salary-breakdown.csv',
     getShareText: (r, _input, formatResultCurrency) =>
       `Estimated take-home: ${formatResultCurrency(r.estimatedNetAnnual)}/year`,
@@ -55,6 +58,8 @@ export default function SalaryPage() {
       const perLabel = frequencyPerLabel(input.toFrequency)
       const takeHomePct = `${Math.round(r.takeHomeRate * 100)}% take-home`
       const deductedPct = `${Math.round((1 - r.takeHomeRate) * 100)}% taxes & payroll`
+      const resultCharts = buildSalaryCharts(r)
+      const frequencyTable = buildSalaryTable(r)
       return (
         <div className="calc-results">
           <HeroResult
@@ -92,26 +97,14 @@ export default function SalaryPage() {
             )}
             <MetricRow label={perLabel} value={formatResultCurrency(r.convertedAmount)} />
           </Panel>
-          <BracketLadder
-            federal={{
-              taxableIncome: r.taxableIncome,
-              tax: r.federalTax,
-              slices: r.federalBreakdown,
-            }}
-            regional={{
-              taxableIncome: r.regionalTaxableIncome,
-              tax: r.regionalTax,
-              slices: r.regionalBreakdown,
-              kind: r.regionalTaxKind,
-              emptyLabel:
-                input.country === 'CA'
-                  ? 'No provincial income tax modeled for this selection.'
-                  : 'No state income tax in this jurisdiction.',
-            }}
-          />
-          <p className="text-xs text-text-muted pt-2">
+          <p className="text-xs text-text-muted pt-2 pb-2">
             Tax year {input.taxYear ?? 2026} estimate — not a tax return.
           </p>
+          {resultCharts.map((chart, index) => (
+            <ChartPanel key={index} data={chart} />
+          ))}
+          {frequencyTable.rows.length > 0 ? <DataTable table={frequencyTable} /> : null}
+          <BracketLadder result={r} />
         </div>
       )
     },
