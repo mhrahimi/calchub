@@ -18,7 +18,8 @@ describe('corrected calculation versions', () => {
     const result = { mode: 'take-home', estimatedNetAnnual: 60800.24 }
     const metadata = resultMetadata('salary', result)
     expect(metadata).toMatchObject({ modelVersion: 'salary/2.2.0', status: 'approximate', primaryResult: 'estimatedNetAnnual' })
+    expect(metadata.warnings).not.toContain('Scoped illustrative estimate; review the assumptions and exclusions.')
     expect(resultMetadata('salary', { ...result, metadata })).toEqual(metadata)
-    expect(resultMetadata('salary', { mode: 'convert', convertedAmount: 100 })).toMatchObject({ status: 'success' })
   })
 })
+

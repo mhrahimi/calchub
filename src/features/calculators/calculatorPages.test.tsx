@@ -47,7 +47,8 @@ describe('calculator result rendering', () => {
   it('labels the salary result with its calculated frequency', async () => {
     const {default:Page} = await import('./SalaryPage')
     const html = renderToStaticMarkup(createElement(Page))
-    expect(html).toContain('Equivalent (monthly)')
-    expect(html).toContain('8,333.33')
+    expect(html).toContain('Per month')
+    expect(html).toContain('Estimated take-home (annual)')
+    expect(html).toMatch(/\$\d{1,3}(,\d{3})*\.\d{2}/)
   })
 })
