@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { listJurisdictions } from '@/tax/registry'
 import type { TaxCountry } from '@/tax/types'
-import { cn } from '@/utils/cn'
+import { Select } from '@/components/ui/Select'
 
 interface JurisdictionSelectProps {
   country: TaxCountry
@@ -20,47 +20,19 @@ export function JurisdictionSelect({
   error,
   className,
 }: JurisdictionSelectProps) {
-  const [query, setQuery] = useState('')
-  const options = useMemo(() => listJurisdictions(country), [country])
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase()
-    if (!q) return options
-    return options.filter((o) => o.name.toLowerCase().includes(q) || o.id.toLowerCase().includes(q))
-  }, [options, query])
-
-  const selected = options.find((o) => o.id === value)
+  const options = useMemo(
+    () => listJurisdictions(country).map((o) => ({ value: o.id, label: o.name })),
+    [country],
+  )
 
   return (
-    <div className={cn('space-y-1.5', className)}>
-      <label className="block text-sm font-medium text-text-primary">{label}</label>
-      <input
-        type="search"
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-        placeholder={selected ? selected.name : 'Search jurisdictions...'}
-        className={cn(
-          'w-full h-11 rounded-xl border border-border bg-white px-3 text-base text-text-primary',
-          'focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary',
-          error && 'border-red-400',
-        )}
-      />
-      <select
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className={cn(
-          'w-full h-11 rounded-xl border border-border bg-white px-3 text-base text-text-primary',
-          'focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary',
-          error && 'border-red-400',
-        )}
-      >
-        <option value="">Select...</option>
-        {filtered.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.name}
-          </option>
-        ))}
-      </select>
-      {error && <p className="text-sm text-red-600">{error}</p>}
-    </div>
+    <Select
+      label={label}
+      value={value}
+      onChange={onChange}
+      options={options.length ? options : [{ value: '', label: 'Select...' }]}
+      error={error}
+      className={className}
+    />
   )
 }

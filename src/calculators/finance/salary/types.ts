@@ -1,6 +1,7 @@
 import type { TaxCountry, FilingStatus } from '@/tax/types'
 import type { IncomeTaxResult } from '@/calculators/tax/incomeTax/types'
 
+/** @deprecated Conversion-only mode removed; take-home always includes frequency conversion. */
 export type SalaryMode = 'conversion' | 'take-home'
 export type PayFrequency =
   | 'annual'
@@ -11,8 +12,11 @@ export type PayFrequency =
   | 'daily'
   | 'hourly'
 
+export type BracketSlice = IncomeTaxResult['federalBreakdown'][number]
+
 export interface SalaryInput {
-  mode: SalaryMode
+  /** Ignored; calculation always runs take-home. Kept for older saved/shared state. */
+  mode?: SalaryMode
   amount: number
   fromFrequency: PayFrequency
   toFrequency: PayFrequency
@@ -26,17 +30,24 @@ export interface SalaryInput {
 }
 
 export interface SalaryResult {
-  mode: SalaryMode
+  mode: 'take-home'
   annualGross: number
   convertedAmount: number
+  toFrequency: PayFrequency
   equivalents: Record<PayFrequency, number>
-  estimatedNetAnnual?: number
-  federalTax?: number
-  regionalTax?: number
-  payrollTotal?: number
-  payrollLabels?: { label: string; amount: number }[]
-  pretaxDeductions?: number
-  waterfall?: { label: string; amount: number }[]
+  estimatedNetAnnual: number
+  federalTax: number
+  regionalTax: number
+  payrollTotal: number
+  payrollLabels: { label: string; amount: number }[]
+  pretaxDeductions: number
+  takeHomeRate: number
+  taxableIncome: number
+  regionalTaxableIncome: number
+  federalBreakdown: BracketSlice[]
+  regionalBreakdown: BracketSlice[]
+  regionalTaxKind: 'progressive' | 'flat' | 'none'
+  waterfall: { label: string; amount: number }[]
   taxConfigVersion?: string
   coverage?: IncomeTaxResult['coverage']
   notes?: string[]

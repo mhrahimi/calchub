@@ -1,46 +1,62 @@
 import { describe, it, expect } from 'vitest'
-import { calculateSalary } from './calculate'
-import { explainSalary } from './calculate'
+import { calculateSalary, explainSalary, buildSalaryCharts, buildSalaryTable } from './calculate'
 import { resultMetadata } from '@/exports/resultMetadata'
+import { defaultJurisdictionId } from '@/tax/guessJurisdiction'
 
 describe('salary', () => {
-  it('shows Quebec payroll and the same income-tax exclusions in take-home results', () => {
-    const input = {mode:'take-home' as const,amount:100000,fromFrequency:'annual' as const,toFrequency:'monthly' as const,country:'CA' as const,jurisdictionId:'quebec'}
+  it('shows Quebec payroll and keeps method assumptions out of a prime banner', () => {
+    const input = {
+      amount: 100000,
+      fromFrequency: 'annual' as const,
+      toFrequency: 'monthly' as const,
+      country: 'CA' as const,
+      jurisdictionId: 'quebec',
+    }
     const r = calculateSalary(input)
+    expect(r.mode).toBe('take-home')
     expect(r.payrollTotal).toBe(6221)
-    expect(r.payrollLabels).toContainEqual({label:'EI (Quebec)',amount:895.7})
+    expect(r.payrollLabels).toContainEqual({ label: 'EI (Quebec)', amount: 895.7 })
     expect(r.coverage?.excluded).toContain('Quebec federal abatement')
     expect(r.coverage?.excluded).not.toContain('Payroll contributions and local taxes')
-    expect(explainSalary(input,r).assumptions?.join(' ')).toContain('QPP, QPIP and EI')
-    expect(explainSalary(input,r).assumptions?.join(' ')).not.toContain('Do not apply CPP/EI')
-    expect(resultMetadata('salary',r).status).toBe('approximate')
+    expect(explainSalary(input, r).assumptions?.join(' ')).toContain('QPP, QPIP and EI')
+    expect(explainSalary(input, r).assumptions?.join(' ')).not.toContain('Do not apply CPP/EI')
+    const meta = resultMetadata('salary', r)
+    expect(meta.status).toBe('approximate')
+    expect(meta.warnings.join(' ')).not.toMatch(/Scoped illustrative estimate/)
+    expect(meta.primaryResult).toBe('estimatedNetAnnual')
   })
-  it('converts hourly to annual', () => {
+
+  it('annualizes hourly pay and returns net for the selected frequency', () => {
     const r = calculateSalary({
-      mode: 'conversion',
       amount: 50,
       fromFrequency: 'hourly',
       toFrequency: 'annual',
       hoursPerWeek: 40,
       weeksPerYear: 52,
+      country: 'US',
+      jurisdictionId: 'texas',
+      filingStatus: 'single',
     })
     expect(r.annualGross).toBe(104000)
-    expect(r.convertedAmount).toBe(104000)
+    expect(r.convertedAmount).toBe(r.estimatedNetAnnual)
+    expect(r.convertedAmount).toBeLessThan(104000)
   })
 
-  it('converts annual to monthly', () => {
+  it('converts annual net to monthly take-home', () => {
     const r = calculateSalary({
-      mode: 'conversion',
       amount: 120000,
       fromFrequency: 'annual',
       toFrequency: 'monthly',
+      country: 'US',
+      jurisdictionId: 'texas',
+      filingStatus: 'single',
     })
-    expect(r.convertedAmount).toBe(10000)
+    expect(r.convertedAmount).toBeCloseTo(r.estimatedNetAnnual / 12, 2)
+    expect(r.toFrequency).toBe('monthly')
   })
 
-  it('estimates take-home for US Texas (no state tax)', () => {
+  it('estimates take-home for US Texas (no state tax) with bracket payload', () => {
     const r = calculateSalary({
-      mode: 'take-home',
       amount: 100000,
       fromFrequency: 'annual',
       toFrequency: 'monthly',
@@ -49,15 +65,17 @@ describe('salary', () => {
       filingStatus: 'single',
     })
     expect(r.regionalTax).toBe(0)
+    expect(r.regionalTaxKind).toBe('none')
     expect(r.federalTax).toBeGreaterThan(0)
     expect(r.payrollTotal).toBeGreaterThan(0)
     expect(r.estimatedNetAnnual).toBeLessThan(100000)
+    expect(r.federalBreakdown.length).toBeGreaterThan(0)
     expect(r.waterfall?.length).toBeGreaterThan(3)
+    expect(r.takeHomeRate).toBeGreaterThan(0.5)
   })
 
   it('estimates take-home for Canada Ontario', () => {
     const r = calculateSalary({
-      mode: 'take-home',
       amount: 80000,
       fromFrequency: 'annual',
       toFrequency: 'biweekly',
@@ -67,5 +85,39 @@ describe('salary', () => {
     expect(r.federalTax).toBeGreaterThan(0)
     expect(r.regionalTax).toBeGreaterThan(0)
     expect(r.payrollTotal).toBeGreaterThan(0)
+    expect(r.regionalTaxKind).toBe('progressive')
+  })
+
+  it('builds a pie composition chart and a humanized frequency table', () => {
+    const r = calculateSalary({
+      amount: 90000,
+      fromFrequency: 'annual',
+      toFrequency: 'biweekly',
+      country: 'CA',
+      jurisdictionId: 'ontario',
+    })
+    const charts = buildSalaryCharts(r)
+    expect(charts).toHaveLength(1)
+    expect(charts[0].type).toBe('pie')
+    expect(charts[0].series[0].data.some((d) => d.x === 'Estimated net')).toBe(true)
+
+    const table = buildSalaryTable(r)
+    expect(table.title).toBe('Estimated net by pay frequency')
+    expect(table.rows[0].frequency).toBe('Biweekly · selected')
+    expect(table.rows.some((row) => row.frequency === 'Monthly')).toBe(true)
+  })
+})
+
+describe('defaultJurisdictionId', () => {
+  it('maps known timezones to configured jurisdictions', () => {
+    expect(defaultJurisdictionId('CA', 'America/Vancouver')).toBe('britishColumbia')
+    expect(defaultJurisdictionId('CA', 'America/Toronto')).toBe('ontario')
+    expect(defaultJurisdictionId('US', 'America/Los_Angeles')).toBe('california')
+    expect(defaultJurisdictionId('US', 'America/New_York')).toBe('newYork')
+  })
+
+  it('falls back when timezone is unknown or country mismatches', () => {
+    expect(defaultJurisdictionId('US', 'America/Vancouver')).toBe('texas')
+    expect(defaultJurisdictionId('CA', 'Europe/London')).toBe('ontario')
   })
 })

@@ -308,7 +308,7 @@ ${provenance?.calculatedAt ? `Calculated ${provenance.calculatedAt}` : ''}`
     onSaveConfirm: handleSave,
     resultAnnouncement: result ? `${summaryText}${dirty ? (autoCalculate ? '. Updating estimate.' : '. Inputs changed; recalculate.') : ''}` : '',
     results: result && input ? createElement('div', {},
-      ...(['income-tax','salary','retirement','cre-waterfall','lbo'].includes(calculatorId) ? (explanation?.assumptions??[]).map((w,i)=>createElement('p',{key:`assumption-${i}`,className:'text-sm'},w)) : []),
+      ...(['income-tax','retirement','cre-waterfall','lbo'].includes(calculatorId) ? (explanation?.assumptions??[]).map((w,i)=>createElement('p',{key:`assumption-${i}`,className:'text-sm'},w)) : []),
       renderResults(result,input,money)) : null,
     explanation,
     charts: ownsCharts ? undefined : comparedCharts,

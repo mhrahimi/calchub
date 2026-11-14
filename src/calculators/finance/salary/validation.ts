@@ -11,10 +11,8 @@ export function validateSalary(input: SalaryInput) {
       errors.weeksPerYear = 'Weeks per year are required for hourly conversion'
     }
   }
-  if (input.mode === 'take-home') {
-    if (!input.country) errors.country = 'Country is required for take-home pay'
-    if (!input.jurisdictionId) errors.jurisdictionId = 'State or province is required for take-home pay'
-  }
+  if (!input.country) errors.country = 'Country is required'
+  if (!input.jurisdictionId) errors.jurisdictionId = 'State or province is required'
   if (Object.keys(errors).length) return { valid: false as const, errors }
   return { valid: true as const, data: input }
 }

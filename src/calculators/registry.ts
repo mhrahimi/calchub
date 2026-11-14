@@ -2,7 +2,7 @@ import type { CalculatorMeta, CategoryMeta } from './types'
 
 export const CATEGORIES: CategoryMeta[] = [
   { slug: 'financial', title: 'Financial', description: 'Loans, mortgages, investments, and savings tools.' },
-  { slug: 'tax-salary', title: 'Tax & Salary', description: 'Income tax, salary conversion, and take-home pay.' },
+  { slug: 'tax-salary', title: 'Tax & Salary', description: 'Income tax and take-home pay estimates.' },
   { slug: 'investing', title: 'Investing', description: 'Options pricing, bonds, and portfolio analysis.' },
   { slug: 'corporate-finance', title: 'Corporate Finance', description: 'Cap tables, waterfalls, DCF, and LBO models.' },
   { slug: 'math', title: 'Math', description: 'Fractions, bases, GCF/LCM, and number tools.' },
@@ -130,7 +130,7 @@ export const CALCULATOR_REGISTRY: CalculatorMeta[] = [
   {
     id: 'salary',
     title: 'Salary Calculator',
-    description: 'Convert salary frequencies and estimate take-home pay.',
+    description: 'Estimate take-home pay across pay frequencies.',
     categories: ['tax-salary'],
     categorySlug: 'tax-salary',
     keywords: ['salary', 'take home', 'paycheck', 'hourly', 'annual', 'net pay'],

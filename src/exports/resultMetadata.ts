@@ -13,7 +13,7 @@ export interface ResultMetadata {
 const primary: Record<string,string> = {
   amortization:'payment', mortgage:'principalAndInterest',loan:'payment',investment:'solvedValue',
   'compound-interest':'finalBalance',retirement:'projectedBalance','interest-rate':'annualRate',
-  inflation:'primaryAmount','savings-goal':'projectedBalance',dti:'backEndDti',salary:'convertedAmount',
+  inflation:'primaryAmount','savings-goal':'projectedBalance',dti:'backEndDti',salary:'estimatedNetAnnual',
   'income-tax':'totalTax','black-scholes':'callPrice',bonds:'ytmPercent','cap-table':'pricePerShare',
   'cre-waterfall':'lpTotal',dcf:'enterpriseValue',lbo:'moic','number-base':'targetValue',
   'fractions-percentage':'primary','standard-deviation':'populationSd','random-number':'values',
@@ -31,13 +31,14 @@ export function resultMetadata(id:string,result:unknown,explanation?:Calculation
     }
     return saved
   }
-  const key=model==='date'&&r.mode==='addSubtract'?'resultDate':model==='salary'&&r.mode==='take-home'?'estimatedNetAnnual':model==='savings-goal'&&r.timeToGoal!==undefined?'projectedBalance':primary[model]
-  const approximate=['income-tax','cre-waterfall','lbo'].includes(model) || (model === 'salary' && r.mode === 'take-home')
+  const key=model==='date'&&r.mode==='addSubtract'?'resultDate':model==='savings-goal'&&r.timeToGoal!==undefined?'projectedBalance':primary[model]
+  const approximate=['income-tax','cre-waterfall','lbo','salary'].includes(model)
   return {
     primaryResult:key && key in r ? key : null,
     modelVersion:legacy?'legacy-unversioned':version,
     status:legacy?'legacy':typeof r.status==='string'?r.status:approximate?'approximate':'success',
-    warnings:[...(Array.isArray(r.warnings)?r.warnings as string[]:[]),...(legacy?['Saved result predates versioned models; recalculate to apply current fixes.']:[]),...(approximate?['Scoped illustrative estimate; review the assumptions and exclusions.']:[])],
+    // Salary keeps its short disclaimer in results footer; avoid a second prime warning banner.
+    warnings:[...(Array.isArray(r.warnings)?r.warnings as string[]:[]),...(legacy?['Saved result predates versioned models; recalculate to apply current fixes.']:[]),...(approximate && model !== 'salary'?['Scoped illustrative estimate; review the assumptions and exclusions.']:[])],
     assumptions:explanation?.assumptions??[],
     sources:(r.coverage as {sources?:string[]}|undefined)?.sources??[],
   }
