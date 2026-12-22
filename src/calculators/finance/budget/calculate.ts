@@ -3,6 +3,7 @@ import { formatCurrency } from '@/utils/currency'
 import { BUDGET_CATEGORIES, KIND_LABELS, categoryMeta } from './categories'
 import { buildFlows } from './flows'
 import { computeHouseholdIncome, round2 } from './income'
+import { projectInvestments } from './investments'
 import { mortgageSnapshot } from './mortgage'
 import { annualAmount, isNonMonthly, monthlyAmount, paycheckPeriod, periodLabel, perYear, resolveDisplay } from './periods'
 import type {
@@ -181,6 +182,11 @@ export function calculateBudget(input: BudgetInput): BudgetResult {
     savingsRate,
     netWorthGrowth,
     mortgage,
+    investment: projectInvestments(input.investment, {
+      budgetMonthlyContribution: savingLines / 12 + (retirement + employerMatch) / 12,
+      mortgage,
+      asOf: { year: input.asOfYear, month: input.asOfMonth },
+    }),
     emergency,
     nonMonthly,
     subscriptionsAnnual,
@@ -297,8 +303,8 @@ function buildInsights(input: BudgetInput, result: BudgetResult): BudgetInsight[
     insights.push({
       id: 'non-monthly',
       tone: 'info',
-      title: `${result.nonMonthly.count} bill${result.nonMonthly.count === 1 ? '' : 's'} arrive less often than monthly`,
-      detail: `They add up to ${money(result.nonMonthly.annual)} a year. Setting aside ${money(result.nonMonthly.monthlySetAside)} a month keeps them from becoming surprises.`,
+      title: result.nonMonthly.count === 1 ? '1 bill arrives less often than monthly' : `${result.nonMonthly.count} bills arrive less often than monthly`,
+      detail: `${result.nonMonthly.count === 1 ? 'It adds' : 'They add'} up to ${money(result.nonMonthly.annual)} a year. Setting aside ${money(result.nonMonthly.monthlySetAside)} a month keeps them from becoming surprises.`,
     })
   }
 
@@ -353,6 +359,24 @@ function buildInsights(input: BudgetInput, result: BudgetResult): BudgetInsight[
     }
   }
 
+  const investment = result.investment
+  if (investment?.payoff && investment.payoff.investmentAtPayoff != null) {
+    const payoff = investment.payoff
+    insights.push({
+      id: 'investment-payoff',
+      tone: 'info',
+      title: `Your investments are projected to reach ${money(payoff.investmentAtPayoff!)} by the time the mortgage is paid off${payoff.date ? ` in ${payoff.date}` : ''}`,
+      detail: `This assumes a ${investment.returnRate}% yearly return and ${money(investment.monthlyContribution)} added each month.${investment.adjustedForInflation ? ` Amounts are in today's money at ${investment.inflationRate}% inflation.` : ''} After the payoff, the mortgage payment could go toward investing as well.`,
+    })
+  } else if (investment && investment.endingBalance > investment.startingAmount) {
+    insights.push({
+      id: 'investment-growth',
+      tone: 'info',
+      title: `Your investments are projected to reach ${money(investment.endingRealBalance)} in ${investment.years} years`,
+      detail: `This assumes a ${investment.returnRate}% yearly return and ${money(investment.monthlyContribution)} added each month.${investment.adjustedForInflation ? ` Amounts are in today's money at ${investment.inflationRate}% inflation.` : ''}`,
+    })
+  }
+
   return insights
 }
 
@@ -389,6 +413,19 @@ export function explainBudget(_input: BudgetInput, result: BudgetResult): Calcul
       ? [
           'Take-home pay for gross incomes is a 2026 estimate from statutory brackets and employee payroll contributions, not a tax return.',
           ...(result.coverage ? [`Not modeled: ${result.coverage.excluded.slice(0, 3).join('; ')}.`] : []),
+        ]
+      : []),
+    ...(result.investment
+      ? [
+          `Investments grow monthly at a steady ${result.investment.returnRate}% a year, with contributions added at the end of each month. Actual returns vary from year to year, and taxes and fees are not included.`,
+          ...(result.investment.adjustedForInflation
+            ? [`Investment and mortgage amounts on the timeline are shown in today's money using ${result.investment.inflationRate}% yearly inflation.`]
+            : ['Investment amounts on the timeline are in future money and are not adjusted for inflation.']),
+          result.investment.contributionSource === 'budget'
+            ? 'Monthly investment contributions come from the saving lines in the budget, plus pre-tax retirement and employer match.'
+            : result.investment.contributionSource === 'custom'
+              ? 'Monthly investment contributions use the amount you entered.'
+              : 'No new contributions are added to the investments.',
         ]
       : []),
   ]
@@ -498,6 +535,46 @@ export function buildBudgetCharts(result: BudgetResult): ChartData[] {
         ],
       })
     }
+  }
+
+  const investment = result.investment
+  if (investment && investment.timeline.length > 1) {
+    const points = investment.timeline
+    const moneyLabel = investment.adjustedForInflation ? "today's money" : 'future money'
+    const expectedName = investment.adjustedForInflation
+      ? `Investments at ${investment.returnRate}% (today's money)`
+      : `Investments at ${investment.returnRate}%`
+    const payoff = investment.payoff
+    charts.push({
+      type: 'line',
+      title: `Investments and mortgage over time (${moneyLabel})`,
+      valueFormat: 'currency',
+      xLabel: 'Years from now',
+      yLabel: 'Value',
+      series: [
+        { name: expectedName, color: '#1F8A5B', data: points.map((point) => ({ x: point.year, y: point.realBalance })) },
+        { name: `Lower return (${investment.lowReturn}%)`, color: '#8FBFA6', dashed: true, data: points.map((point) => ({ x: point.year, y: point.low })) },
+        { name: `Higher return (${investment.highReturn}%)`, color: '#0F5C3A', dashed: true, data: points.map((point) => ({ x: point.year, y: point.high })) },
+        ...(mortgage ? [{ name: 'Mortgage balance', color: '#163B8C', data: points.filter((point) => point.mortgageBalance != null).map((point) => ({ x: point.year, y: point.mortgageBalance! })) }] : []),
+        ...(mortgage && mortgage.homeValue != null ? [{ name: 'Home equity', color: '#9B6C32', data: points.filter((point) => point.equity != null).map((point) => ({ x: point.year, y: point.equity! })) }] : []),
+      ],
+      annotations: payoff && payoff.withinHorizon
+        ? [{ label: `Mortgage paid off${payoff.date ? `: ${payoff.date}` : ''}, ${payoff.yearsFromNow.toFixed(1)} years from now`, x: Math.round(payoff.yearsFromNow * 100) / 100 }]
+        : [],
+    })
+    const yearly = points.slice(1)
+    charts.push({
+      type: 'bar',
+      title: `Return earned each year (${moneyLabel})`,
+      valueFormat: 'currency',
+      xLabel: 'Years from now',
+      yLabel: 'Return earned',
+      series: [
+        { name: `At ${investment.returnRate}%`, color: '#1F8A5B', data: yearly.map((point) => ({ x: point.year, y: point.earned })) },
+        { name: `At ${investment.lowReturn}%`, color: '#8FBFA6', data: yearly.map((point) => ({ x: point.year, y: point.earnedLow })) },
+        { name: `At ${investment.highReturn}%`, color: '#0F5C3A', data: yearly.map((point) => ({ x: point.year, y: point.earnedHigh })) },
+      ],
+    })
   }
 
   return charts

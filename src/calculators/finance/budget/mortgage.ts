@@ -93,18 +93,27 @@ export function mortgageSnapshot(
   }
   if (balance <= 0.005) return null
 
-  const run = (extraPayment: number) =>
+  const run = (extraPayment: number, periods: number, payment: number | undefined) =>
     buildAmortizationSchedule({
       principal: round2(balance),
       ratePerPeriod: rate,
-      periods: remainingPeriods + 1,
-      payment: principalAndInterest,
+      periods,
+      ...(payment === undefined ? {} : { payment }),
       startDate: remainingStart,
       extraPayment,
       extraFrequency: 'every',
     })
-  const baseline = run(0)
-  const projection = extraMonthly > 0 ? run(extraMonthly) : baseline
+  // Original loan terms repay the loan on the last scheduled installment, which settles any rounding residue.
+  const scheduled = (extraPayment: number) => {
+    if (loan.basis !== 'original') return run(extraPayment, remainingPeriods + 1, principalAndInterest)
+    const fixed = run(extraPayment, remainingPeriods + 1, principalAndInterest)
+    const contractual = run(extraPayment, remainingPeriods, undefined)
+    if (contractual.status !== 'success') return fixed
+    const scale = fixed.payment > 0 ? contractual.payment / fixed.payment : 1
+    return Math.abs(scale - 1) < 0.001 ? contractual : fixed
+  }
+  const baseline = scheduled(0)
+  const projection = extraMonthly > 0 ? scheduled(extraMonthly) : baseline
   const saved = extraMonthly > 0 ? compareSchedules(baseline, projection) : { interestSaved: 0, periodsSaved: 0 }
 
   // One entry per month: all principal repaid (including extra principal), interest, and the closing balance.
@@ -134,7 +143,8 @@ export function mortgageSnapshot(
     return value == null ? null : value - balanceAt(years * 12)
   }
 
-  const yearCount = Math.min(50, Math.ceil(filled.length / 12))
+  // Cover the whole remaining loan, up to the 100 years validation allows.
+  const yearCount = Math.min(100, Math.ceil(filled.length / 12))
   const years: MortgageYear[] = [{ year: 0, principal: 0, interest: 0, balance, homeValue: valueAt(0), equity: equityAt(0) }]
   for (let y = 1; y <= yearCount; y++) {
     const slice = filled.slice((y - 1) * 12, y * 12)

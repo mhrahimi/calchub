@@ -12,6 +12,8 @@ import { inputsDiffer } from '@/exports/provenance'
 import { buildBudgetCharts, buildBudgetTable, calculateBudget, explainBudget } from '@/calculators/finance/budget/calculate'
 import { blankBudget, exampleBudget } from '@/calculators/finance/budget/defaults'
 import { validateBudget } from '@/calculators/finance/budget/validation'
+import { monthlyAmount } from '@/calculators/finance/budget/periods'
+import type { SavedCalculation } from '@/calculators/types'
 import type { BudgetInput, BudgetOptions, BudgetResult, BudgetTaxProfile, DisplayPeriod, SplitPreset } from '@/calculators/finance/budget/types'
 import { SPLIT_PRESETS } from '@/calculators/finance/budget/categories'
 import { clearBudgetDraft, loadBudgetDraft, saveBudgetDraft } from '@/persistence/budgetDraft'
@@ -21,6 +23,9 @@ import { useCalculatorPage } from './useCalculatorPage'
 import { BudgetResults, type BudgetActions } from './budget/BudgetResults'
 import { ExpenseEditor } from './budget/ExpenseEditor'
 import { IncomeEditor } from './budget/IncomeEditor'
+import { ImportDialog } from './budget/ImportDialog'
+import { InvestmentEditor } from './budget/InvestmentEditor'
+import { addImportedIncome, applyMortgageImport, investmentFromSaved, mortgageFromSaved, salaryToIncome, type ImportKind } from './budget/importSaved'
 import { addLoanDetails, defaultTaxProfile, setIncomeBasis, setSplit, setTarget } from './budget/edit'
 
 type Update = (change: (input: BudgetInput) => BudgetInput) => void
@@ -59,6 +64,9 @@ export default function BudgetPage() {
   const taxCountry: TaxCountry = settings.country
   const taxYear = settings.defaultTaxYear
 
+  const [importRequest, setImportRequest] = useState<{ kind: ImportKind; expenseId?: string } | null>(null)
+  const [importNote, setImportNote] = useState<string | null>(null)
+
   const actions = useMemo<BudgetActions>(
     () => ({
       makeGross: (id) => {
@@ -70,11 +78,12 @@ export default function BudgetPage() {
         focusField(`loan-${id}-balance`)
       },
       focus: focusField,
+      importMortgage: (id) => setImportRequest({ kind: 'mortgage', expenseId: id }),
     }),
     [taxCountry, taxYear],
   )
 
-  const { form, setForm, errors, handleCalculate, layoutProps } = useCalculatorPage<BudgetInput, BudgetResult>({
+  const { form, setForm, errors, handleCalculate, layoutProps, result } = useCalculatorPage<BudgetInput, BudgetResult>({
     calculatorId: 'budget',
     defaultInput: initial.input,
     validate: validateBudget,
@@ -116,6 +125,26 @@ export default function BudgetPage() {
   const errorCount = Object.keys(errors).filter((key) => key !== 'calculation').length
   const { options } = form
 
+  const applyImport = (record: SavedCalculation, kind: ImportKind) => {
+    setImportNote(null)
+    if (kind === 'income') {
+      update((input) => addImportedIncome(input, salaryToIncome(record)))
+    } else if (kind === 'mortgage') {
+      const imported = mortgageFromSaved(record, new Date(form.asOfYear, form.asOfMonth - 1, 1))
+      update((input) => applyMortgageImport(input, imported, importRequest?.expenseId))
+      if (imported.note) setImportNote(imported.note)
+    } else {
+      update((input) => ({ ...input, investment: investmentFromSaved(record, input.investment) }))
+    }
+    setImportRequest(null)
+  }
+
+  const budgetMonthly = useMemo(() => {
+    const saving = form.expenses.filter((expense) => expense.kind === 'saving').reduce((sum, expense) => sum + monthlyAmount(expense.amount, expense.period), 0)
+    const fromPay = result ? (result.income.preTaxRetirement + result.income.employerMatch) / 12 : 0
+    return Math.round((saving + fromPay) * 100) / 100
+  }, [form.expenses, result])
+
   const startBlank = () => {
     clearBudgetDraft()
     setShowExample(false)
@@ -138,7 +167,7 @@ export default function BudgetPage() {
           )}
           <CalcSection index={1} title="Income">
             <p className="text-sm text-text-muted">Enter what lands in your account. If you only know your pay before tax, choose “Before tax” and we estimate the rest.</p>
-            <IncomeEditor input={form} errors={errors} update={update} country={taxCountry} taxYear={taxYear} />
+            <IncomeEditor input={form} errors={errors} update={update} country={taxCountry} taxYear={taxYear} onImport={() => setImportRequest({ kind: 'income' })} />
           </CalcSection>
           {anyGross && (
             <CalcSection index={2} title="Tax settings">
@@ -176,9 +205,12 @@ export default function BudgetPage() {
           )}
           <CalcSection index={anyGross ? 3 : 2} title="Spending and saving">
             <p className="text-sm text-text-muted">Enter each amount with how often you pay it. Yearly and quarterly bills are spread across the year for you.</p>
-            <ExpenseEditor input={form} errors={errors} update={update} loanCountry={form.tax?.country ?? taxCountry} />
+            <ExpenseEditor input={form} errors={errors} update={update} loanCountry={form.tax?.country ?? taxCountry} onImportMortgage={(expenseId) => setImportRequest({ kind: 'mortgage', expenseId })} />
           </CalcSection>
-          <CalcSection index={anyGross ? 4 : 3} title="Plan options">
+          <CalcSection index={anyGross ? 4 : 3} title="Investments (optional)">
+            <InvestmentEditor input={form} errors={errors} update={update} budgetMonthly={budgetMonthly} onImport={() => setImportRequest({ kind: 'investment' })} />
+          </CalcSection>
+          <CalcSection index={anyGross ? 5 : 4} title="Plan options">
             <Select
               id="budget-display"
               label="Show results"
@@ -214,12 +246,14 @@ export default function BudgetPage() {
               description="Splits each category into the lines you entered."
             />
           </CalcSection>
+          {importNote && <p role="status" className="text-sm text-text-secondary">{importNote}</p>}
           {errorCount > 0 && (
             <p role="status" className="text-sm text-red-600">
               Fix the highlighted fields to see your budget.
             </p>
           )}
           <Note>Your budget updates as you edit and is kept on this device only.</Note>
+          <ImportDialog kind={importRequest?.kind ?? null} onClose={() => setImportRequest(null)} onPick={applyImport} />
         </div>
       }
     />

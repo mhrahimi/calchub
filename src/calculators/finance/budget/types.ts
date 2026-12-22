@@ -50,6 +50,8 @@ export interface BudgetIncome {
   matchPercent?: number
   /** Gross only: contributions above this percent of gross are not matched. */
   matchCapPercent?: number
+  /** Name of the saved calculation this income was imported from. */
+  sourceName?: string
 }
 
 export interface BudgetLoan {
@@ -74,6 +76,33 @@ export interface BudgetLoan {
   appreciation?: number
   /** Extra principal paid each month, on top of the payment. */
   extraMonthly?: number
+  /** Name of the saved calculation these loan details were imported from. */
+  sourceName?: string
+}
+
+export type InvestmentContributions = 'budget' | 'custom' | 'none'
+
+/** Optional projection of money already invested. It does not change the monthly budget. */
+export interface BudgetInvestment {
+  enabled: boolean
+  /** Amount invested today. */
+  currentAmount: number
+  /** Expected nominal yearly return in percent. */
+  returnRate: number
+  /** Show future values in today's money. */
+  adjustForInflation: boolean
+  inflationRate: number
+  /** Projection length in years. */
+  years: number
+  /** Where monthly contributions come from. */
+  contributions: InvestmentContributions
+  /** Monthly contribution when the source is custom. */
+  monthlyContribution?: number
+  /** Lower and higher return rates for comparison. Default to the expected return minus and plus 2 points. */
+  lowReturn?: number
+  highReturn?: number
+  /** Name of the saved calculation this investment was imported from. */
+  sourceName?: string
 }
 
 export interface BudgetExpense {
@@ -110,6 +139,7 @@ export interface BudgetInput {
   expenses: BudgetExpense[]
   tax?: BudgetTaxProfile
   options: BudgetOptions
+  investment?: BudgetInvestment
   /** Month the plan is evaluated for. Stored so saved budgets reproduce exactly. */
   asOfYear: number
   asOfMonth: number
@@ -184,6 +214,49 @@ export interface MortgageSnapshot {
   warnings: string[]
 }
 
+export interface InvestmentYear {
+  /** Whole years from now. */
+  year: number
+  calendarYear: number
+  /** Value at the expected return, in future money. */
+  balance: number
+  /** Value at the expected return in today's money. Equals balance when inflation is not applied. */
+  realBalance: number
+  low: number
+  high: number
+  /** Contributions made so far, including the starting amount. */
+  contributed: number
+  /** Return earned during this year at the expected, lower and higher rates. */
+  earned: number
+  earnedLow: number
+  earnedHigh: number
+  mortgageBalance: number | null
+  equity: number | null
+}
+
+export interface InvestmentProjection {
+  years: number
+  monthlyContribution: number
+  contributionSource: InvestmentContributions
+  returnRate: number
+  lowReturn: number
+  highReturn: number
+  adjustedForInflation: boolean
+  inflationRate: number
+  /** Expected return after inflation, in percent. */
+  realReturn: number
+  startingAmount: number
+  endingBalance: number
+  endingRealBalance: number
+  endingLow: number
+  endingHigh: number
+  totalContributions: number
+  totalReturn: number
+  /** Mortgage payoff, when loan details exist. */
+  payoff: { month: number; yearsFromNow: number; calendarYear: number; date: string | null; investmentAtPayoff: number | null; withinHorizon: boolean } | null
+  timeline: InvestmentYear[]
+}
+
 export type InsightTone = 'good' | 'info' | 'warn'
 
 export interface BudgetInsight {
@@ -240,6 +313,7 @@ export interface BudgetResult {
   savingsRate: number | null
   netWorthGrowth: { savings: number; retirement: number; match: number; principal: number; total: number }
   mortgage: MortgageSnapshot | null
+  investment: InvestmentProjection | null
   emergency: { needsMonthly: number; targetLow: number; targetHigh: number; runwayMonths: number | null }
   nonMonthly: { count: number; annual: number; monthlySetAside: number }
   subscriptionsAnnual: number

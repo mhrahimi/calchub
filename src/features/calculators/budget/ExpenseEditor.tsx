@@ -1,4 +1,4 @@
-import { Home, Plus, Trash2 } from 'lucide-react'
+import { Download, Home, Plus, Trash2 } from 'lucide-react'
 import { BUDGET_CATEGORIES, KIND_LABELS, categoryMeta } from '@/calculators/finance/budget/categories'
 import { monthlyAmount, PERIOD_OPTIONS } from '@/calculators/finance/budget/periods'
 import type { BudgetExpense, BudgetInput, BudgetKind, CategoryId } from '@/calculators/finance/budget/types'
@@ -14,12 +14,13 @@ interface Props {
   errors: Record<string, string>
   update: (change: (input: BudgetInput) => BudgetInput) => void
   loanCountry: 'US' | 'CA'
+  onImportMortgage: (expenseId: string) => void
 }
 
 const CATEGORY_OPTIONS = BUDGET_CATEGORIES.map((category) => ({ value: category.id, label: category.label }))
 const KIND_OPTIONS = (Object.keys(KIND_LABELS) as BudgetKind[]).map((kind) => ({ value: kind, label: KIND_LABELS[kind] }))
 
-function ExpenseRow({ expense, index, errors, update, loanCountry, canAddLoan }: Omit<Props, 'input'> & { expense: BudgetExpense; index: number; canAddLoan: boolean }) {
+function ExpenseRow({ expense, index, errors, update, loanCountry, canAddLoan, onImportMortgage }: Omit<Props, 'input'> & { expense: BudgetExpense; index: number; canAddLoan: boolean }) {
   const key = `expenses.${index}`
   const idBase = `expense-${expense.id}`
   const patch = (change: Partial<BudgetExpense>) => update((input) => updateExpense(input, expense.id, change))
@@ -83,12 +84,19 @@ function ExpenseRow({ expense, index, errors, update, loanCountry, canAddLoan }:
           />
         </div>
         {expense.category === 'housing' && !expense.loan && canAddLoan && (
-          <Button type="button" variant="ghost" size="sm" onClick={() => update((input) => addLoanDetails(input, expense.id, loanCountry))}>
-            <Home className="w-4 h-4 mr-2" aria-hidden="true" />
-            Add mortgage details (optional)
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={() => update((input) => addLoanDetails(input, expense.id, loanCountry))}>
+              <Home className="w-4 h-4 mr-2" aria-hidden="true" />
+              Add mortgage details (optional)
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => onImportMortgage(expense.id)}>
+              <Download className="w-4 h-4 mr-2" aria-hidden="true" />
+              Import from saved mortgage
+            </Button>
+          </div>
         )}
-        {expense.loan && <LoanEditor expense={expense} index={index} errors={errors} update={update} />}
+        {expense.loan?.sourceName && <p className="text-xs text-text-muted">Mortgage details imported from “{expense.loan.sourceName}”.</p>}
+        {expense.loan && <LoanEditor expense={expense} index={index} errors={errors} update={update} onImport={() => onImportMortgage(expense.id)} />}
         <Button type="button" variant="ghost" size="sm" onClick={() => update((input) => removeExpense(input, expense.id))} aria-label={`Remove ${name}`}>
           <Trash2 className="w-4 h-4 mr-2" aria-hidden="true" />
           Remove
@@ -98,7 +106,7 @@ function ExpenseRow({ expense, index, errors, update, loanCountry, canAddLoan }:
   )
 }
 
-export function ExpenseEditor({ input, errors, update, loanCountry }: Props) {
+export function ExpenseEditor({ input, errors, update, loanCountry, onImportMortgage }: Props) {
   const canAddLoan = !hasLoan(input)
   return (
     <div className="space-y-3">
@@ -107,7 +115,7 @@ export function ExpenseEditor({ input, errors, update, loanCountry }: Props) {
       ) : (
         <ul className="space-y-3" aria-label="Spending">
           {input.expenses.map((expense, index) => (
-            <ExpenseRow key={expense.id} expense={expense} index={index} errors={errors} update={update} loanCountry={loanCountry} canAddLoan={canAddLoan} />
+            <ExpenseRow key={expense.id} expense={expense} index={index} errors={errors} update={update} loanCountry={loanCountry} canAddLoan={canAddLoan} onImportMortgage={onImportMortgage} />
           ))}
         </ul>
       )}

@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react'
+import { Download, Plus, Trash2 } from 'lucide-react'
 import { INCOME_PERIOD_OPTIONS } from '@/calculators/finance/budget/periods'
 import type { BudgetIncome, BudgetInput } from '@/calculators/finance/budget/types'
 import { Button } from '@/components/ui/Button'
@@ -14,6 +14,7 @@ interface Props {
   update: (change: (input: BudgetInput) => BudgetInput) => void
   country: TaxCountry
   taxYear: number
+  onImport: () => void
 }
 
 function IncomeRow({ income, index, count, errors, update, country, taxYear }: Props & { income: BudgetIncome; index: number; count: number }) {
@@ -65,6 +66,7 @@ function IncomeRow({ income, index, count, errors, update, country, taxYear }: P
             />
           </div>
         </div>
+        {income.sourceName && <p className="text-xs text-text-muted">Imported from “{income.sourceName}”.</p>}
         {hourly && (
           <Input
             id={`${idBase}-hours`}
@@ -151,12 +153,18 @@ export function IncomeEditor(props: Props) {
           <IncomeRow key={income.id} {...props} income={income} index={index} count={input.incomes.length} />
         ))}
       </ul>
-      {input.incomes.length < 12 && (
-        <Button type="button" variant="secondary" size="sm" onClick={() => update(addIncome)}>
-          <Plus className="w-4 h-4 mr-2" aria-hidden="true" />
-          Add income
+      <div className="flex flex-wrap gap-2">
+        {input.incomes.length < 12 && (
+          <Button type="button" variant="secondary" size="sm" onClick={() => update(addIncome)}>
+            <Plus className="w-4 h-4 mr-2" aria-hidden="true" />
+            Add income
+          </Button>
+        )}
+        <Button type="button" variant="ghost" size="sm" onClick={props.onImport}>
+          <Download className="w-4 h-4 mr-2" aria-hidden="true" />
+          Import from saved salary
         </Button>
-      )}
+      </div>
     </div>
   )
 }

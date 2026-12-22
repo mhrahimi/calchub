@@ -14,9 +14,10 @@ interface Props {
   index: number
   errors: Record<string, string>
   update: (change: (input: BudgetInput) => BudgetInput) => void
+  onImport?: () => void
 }
 
-export function LoanEditor({ expense, index, errors, update }: Props) {
+export function LoanEditor({ expense, index, errors, update, onImport }: Props) {
   const loan = expense.loan!
   const key = `expenses.${index}.loan`
   const idBase = `loan-${expense.id}`
@@ -159,9 +160,16 @@ export function LoanEditor({ expense, index, errors, update }: Props) {
           />
         </div>
       </details>
-      <Button type="button" variant="ghost" size="sm" onClick={() => update((input) => removeLoanDetails(input, expense.id))}>
-        Remove mortgage details
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        {onImport && (
+          <Button type="button" variant="ghost" size="sm" onClick={onImport}>
+            Import from saved mortgage
+          </Button>
+        )}
+        <Button type="button" variant="ghost" size="sm" onClick={() => update((input) => removeLoanDetails(input, expense.id))}>
+          Remove mortgage details
+        </Button>
+      </div>
     </div>
   )
 }

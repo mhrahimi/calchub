@@ -8,13 +8,14 @@ import { DEFAULT_SETTINGS, type AppSettings } from '@/calculators/types'
 let settings: AppSettings = { ...DEFAULT_SETTINGS }
 vi.mock('@/app/providers', () => ({ useApp: () => ({ settings, favorites: [], toggleFavorite: () => false }) }))
 vi.mock('@/persistence/history', () => ({ saveHistoryRecord: vi.fn().mockResolvedValue(null) }))
-vi.mock('@/persistence/saved', () => ({ saveCalculation: vi.fn().mockResolvedValue(null), getSavedCalculations: vi.fn().mockResolvedValue([]) }))
+const savedRecords: unknown[] = []
+vi.mock('@/persistence/saved', () => ({ saveCalculation: vi.fn().mockResolvedValue(null), getSavedCalculations: vi.fn(async () => savedRecords) }))
 vi.mock('@/utils/csv', () => ({ downloadCsv: vi.fn() }))
 vi.mock('@/exports/pdf', () => ({ downloadPdf: vi.fn().mockResolvedValue(undefined) }))
 // Charts are browser-only SVG. Their data is covered by engine and component tests.
 vi.mock('@/components/calculator/ChartPanel', () => ({
-  ChartPanel: ({ data }: { data: { title: string; type: string; flows?: { links: unknown[] } } }) => (
-    <div data-chart={data.title} data-type={data.type} data-links={data.flows?.links.length} />
+  ChartPanel: ({ data }: { data: { title: string; type: string; flows?: { links: unknown[] }; annotations?: { label: string }[] } }) => (
+    <div data-chart={data.title} data-type={data.type} data-links={data.flows?.links.length} data-annotations={data.annotations?.map((item) => item.label).join(' | ')} />
   ),
 }))
 
@@ -81,6 +82,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   settings = { ...DEFAULT_SETTINGS }
   localStorage.clear()
+  savedRecords.length = 0
   sessionStorage.clear()
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
   vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} })
@@ -245,5 +247,128 @@ describe('budget planner interactions', { timeout: 20_000 }, () => {
     await type(field<HTMLInputElement>(container, 'budget-target-needs'), '45')
     await settle()
     expect(container.textContent).toContain('of 45% target')
+  })
+
+  it('imports income from a saved salary calculation', async () => {
+    savedRecords.push({
+      id: 'sal-1', calculatorId: 'salary', name: 'Day job', settingsVersion: 1,
+      createdAt: '2026-03-01T00:00:00.000Z', updatedAt: '2026-03-01T00:00:00.000Z',
+      inputs: { amount: 4000, fromFrequency: 'biweekly', toFrequency: 'annual', country: 'US', jurisdictionId: 'texas', filingStatus: 'single', taxYear: 2026, pretaxRetirement: 5200 },
+      results: { annualGross: 104000 },
+    })
+    savedRecords.push({ id: 'inv-1', calculatorId: 'investment', name: 'Not income', settingsVersion: 1, createdAt: '', updatedAt: '', inputs: { returnRate: 5 }, results: {} })
+    await mount()
+    await click(button('Import from saved salary'))
+    await settle()
+    const dialog = container.querySelector('dialog[aria-labelledby="budget-import-title"]')!
+    expect(dialog.hasAttribute('open')).toBe(true)
+    expect(dialog.textContent).toContain('Day job')
+    expect(dialog.textContent).not.toContain('Not income')
+    const choice = [...dialog.querySelectorAll('button')].find((node) => node.textContent?.includes('Day job'))!
+    await click(choice)
+    await settle()
+    const income = group('Income 2: Day job')
+    expect(field<HTMLInputElement>(income, '-amount').value).toBe('4,000')
+    expect(income.textContent).toContain('Imported from “Day job”')
+    expect(container.textContent).toContain('Tax settings')
+    expect(field<HTMLSelectElement>(container, 'budget-tax-filing').value).toBe('single')
+    expect(dialog.hasAttribute('open')).toBe(false)
+    expect(hasButton('Income and taxes')).toBe(true)
+  })
+
+  it('imports a saved mortgage onto the mortgage line', async () => {
+    savedRecords.push({
+      id: 'mort-1', calculatorId: 'mortgage', name: 'Our house', settingsVersion: 1,
+      createdAt: '2026-03-01T00:00:00.000Z', updatedAt: '2026-03-01T00:00:00.000Z',
+      inputs: {
+        country: 'US', homePrice: 500000, downPayment: 100000, downPaymentIsPercent: false, interestRate: 6, termYears: 30, termMonths: 0,
+        includeTaxesAndCosts: false, propertyTax: 0, propertyTaxPeriod: 'annual', homeInsurance: 0, hoa: 0, pmi: 0, otherCosts: 0,
+        includeExtraPayments: false, startYear: 2025, startMonth: 1,
+      },
+      results: { loanAmount: 400000, principalAndInterest: 2398.2, totalMonthlyHousing: 2398.2 },
+    })
+    await mount()
+    await click(button('Import from saved mortgage', group('Spending 1: Mortgage')))
+    await settle()
+    const dialog = container.querySelector('dialog[aria-labelledby="budget-import-title"]')!
+    await click([...dialog.querySelectorAll('button')].find((node) => node.textContent?.includes('Our house'))!)
+    await settle()
+    const mortgage = group('Spending 1: Mortgage')
+    expect(field<HTMLInputElement>(mortgage, '-amount').value).toBe('2,398.2')
+    expect(group('Mortgage details')).toBeTruthy()
+    expect(field<HTMLInputElement>(group('Mortgage details'), '-amount').value).toBe('400,000')
+    expect(mortgage.textContent).toContain('Mortgage details imported from “Our house”')
+    expect(hasButton('Home and equity')).toBe(true)
+  })
+
+  it('explains where to save a calculation when there is nothing to import', async () => {
+    await mount()
+    await click(button('Import from saved investment'))
+    await settle()
+    const dialog = container.querySelector('dialog[aria-labelledby="budget-import-title"]')!
+    expect(dialog.textContent).toContain('You have no saved Investment or Compound Interest calculations yet')
+    expect(dialog.querySelector('a[href="#/calculators/compound-interest"]')).toBeTruthy()
+    await click(button('Cancel', dialog))
+    expect(dialog.hasAttribute('open')).toBe(false)
+  })
+
+  it('adds investments, imports a saved one and shows growth with the mortgage payoff', async () => {
+    savedRecords.push({
+      id: 'ci-1', calculatorId: 'compound-interest', name: 'Index funds', settingsVersion: 1,
+      createdAt: '2026-03-01T00:00:00.000Z', updatedAt: '2026-03-01T00:00:00.000Z',
+      inputs: { principal: 40000, interestRate: 7, duration: 20, durationUnit: 'years', compoundingFrequency: 'monthly', contribution: 250, contributionFrequency: 'monthly', contributionTiming: 'end', continuous: false, adjustForInflation: false, inflationRate: 2 },
+      results: {},
+    })
+    await mount()
+    expect(hasButton('Investments')).toBe(false)
+    await click(button('Add investments'))
+    await settle()
+    await type(field<HTMLInputElement>(container, 'budget-investment-amount'), '10000')
+    await settle()
+    expect(hasButton('Investments')).toBe(true)
+    await click(button('Investments'))
+    expect(container.textContent).toContain('Added each month')
+    expect(container.querySelector('[data-chart^="Investments and mortgage over time"]')).toBeTruthy()
+    expect(container.querySelector('[data-chart^="Return earned each year"]')).toBeTruthy()
+
+    await click(button('Import from saved investment'))
+    await settle()
+    const dialog = container.querySelector('dialog[aria-labelledby="budget-import-title"]')!
+    await click([...dialog.querySelectorAll('button')].find((node) => node.textContent?.includes('Index funds'))!)
+    await settle()
+    // The amount field kept focus after typing. Leaving it shows the imported value.
+    await act(async () => { field<HTMLInputElement>(container, 'budget-investment-amount').blur() })
+    expect(field<HTMLInputElement>(container, 'budget-investment-amount').value).toBe('40,000')
+    expect(field<HTMLInputElement>(container, 'budget-investment-contribution').value).toBe('250')
+    expect(group('Investments').textContent).toContain('Imported from “Index funds”')
+    expect(container.textContent).toContain('In 20 years')
+
+    const toggle = [...container.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')].find((node) => node.closest('label')?.textContent?.includes('Adjust for inflation'))!
+    await click(toggle)
+    await settle()
+    expect(field<HTMLInputElement>(container, 'budget-investment-inflation')).toBeTruthy()
+    expect(container.textContent).toContain("Projected value in today's money")
+    expect(container.querySelector('[data-chart="Investments and mortgage over time (today\'s money)"]')).toBeTruthy()
+
+    await type(field<HTMLInputElement>(container, 'budget-investment-return'), '80')
+    await settle()
+    expect(field<HTMLInputElement>(container, 'budget-investment-return').getAttribute('aria-invalid')).toBe('true')
+  })
+
+  it('marks the mortgage payoff on the investment timeline', async () => {
+    await mount()
+    await click(button('Add mortgage details'))
+    await settle()
+    const loan = group('Mortgage details')
+    await type(field<HTMLInputElement>(loan, '-balance'), '380000')
+    await type(field<HTMLInputElement>(loan, '-rate'), '6.5')
+    await click(button('Add investments'))
+    await type(field<HTMLInputElement>(container, 'budget-investment-amount'), '20000')
+    await settle()
+    await click(button('Investments'))
+    expect(container.querySelector('[data-chart^="Investments and mortgage over time"]')?.getAttribute('data-annotations')).toContain('Mortgage paid off')
+    expect(container.textContent).toContain('Mortgage payoff')
+    expect(container.textContent).toContain('Investments at payoff')
+    expect(container.textContent).toContain('by the time the mortgage is paid off')
   })
 })

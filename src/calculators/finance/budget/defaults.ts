@@ -1,5 +1,5 @@
 import { SPLIT_PRESETS, categoryMeta } from './categories'
-import type { BudgetExpense, BudgetIncome, BudgetInput, BudgetOptions, CategoryId } from './types'
+import type { BudgetExpense, BudgetIncome, BudgetInput, BudgetInvestment, BudgetOptions, CategoryId } from './types'
 
 let counter = 0
 export function newBudgetId(prefix = 'row'): string {
@@ -77,5 +77,19 @@ export function defaultLoan(country: 'US' | 'CA', now = new Date()) {
     homeValue: 0,
     appreciation: 3,
     extraMonthly: 0,
+  }
+}
+
+export function defaultInvestment(patch: Partial<BudgetInvestment> = {}): BudgetInvestment {
+  return {
+    enabled: true,
+    currentAmount: 0,
+    returnRate: 7,
+    adjustForInflation: false,
+    inflationRate: 2.5,
+    years: 30,
+    contributions: 'budget',
+    monthlyContribution: 0,
+    ...patch,
   }
 }

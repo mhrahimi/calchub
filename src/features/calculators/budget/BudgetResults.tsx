@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { CalendarDays, PiggyBank, Scale, Wallet } from 'lucide-react'
 import { buildBudgetCharts, buildBudgetTable } from '@/calculators/finance/budget/calculate'
 import { mortgageCandidate } from './edit'
-import type { BudgetInput, BudgetResult, InsightTone, SplitShare } from '@/calculators/finance/budget/types'
-import type { TableData } from '@/calculators/types'
+import type { BudgetInput, BudgetResult, InsightTone, InvestmentProjection, SplitShare } from '@/calculators/finance/budget/types'
+import type { ChartData, TableData } from '@/calculators/types'
 import { ChartPanel } from '@/components/calculator/ChartPanel'
 import { DataTable } from '@/components/calculator/DataTable'
 import { Assumptions, HeroResult, KeyMetrics, Note, Panel, ResultViews } from '@/components/calculator/sections'
@@ -12,12 +12,13 @@ import { MetricRow } from '@/components/ui/ResultBlock'
 import { FormattedAmount } from '@/components/ui/FormattedAmount'
 import { cn } from '@/utils/cn'
 
-type View = 'cashflow' | 'income' | 'home' | 'plan'
+type View = 'cashflow' | 'income' | 'home' | 'investments' | 'plan'
 
 export interface BudgetActions {
   makeGross: (incomeId: string) => void
   addLoan: (expenseId: string) => void
   focus: (elementId: string) => void
+  importMortgage: (expenseId: string) => void
 }
 
 const TONE: Record<InsightTone, string> = {
@@ -64,6 +65,64 @@ function SplitRow({ label, share, hint }: { label: string; share: SplitShare; hi
   )
 }
 
+function InvestmentView({ projection: p, chart }: { projection: InvestmentProjection; chart: (prefix: string) => ChartData | undefined }) {
+  const money = useSnapshotCurrency()
+  const timeline = chart('Investments and mortgage over time')
+  const yearly = chart('Return earned each year')
+  const table: TableData = {
+    title: `Investment projection by year${p.adjustedForInflation ? " (today's money)" : ''}`,
+    columns: [
+      { key: 'year', label: 'Years from now', align: 'left', format: 'number' },
+      { key: 'calendarYear', label: 'Year', align: 'left', format: 'text' },
+      { key: 'value', label: `At ${p.returnRate}%`, align: 'right', format: 'currency' },
+      { key: 'low', label: `At ${p.lowReturn}%`, align: 'right', format: 'currency' },
+      { key: 'high', label: `At ${p.highReturn}%`, align: 'right', format: 'currency' },
+      { key: 'contributed', label: 'Put in so far', align: 'right', format: 'currency' },
+      { key: 'earned', label: 'Return earned that year', align: 'right', format: 'currency' },
+      ...(p.timeline.some((row) => row.mortgageBalance != null) ? [{ key: 'mortgage', label: 'Mortgage balance', align: 'right' as const, format: 'currency' as const }] : []),
+    ],
+    rows: p.timeline.map((row) => ({
+      year: row.year,
+      calendarYear: String(row.calendarYear),
+      value: row.realBalance,
+      low: row.low,
+      high: row.high,
+      contributed: row.contributed,
+      earned: row.earned,
+      mortgage: row.mortgageBalance ?? 0,
+    })),
+  }
+  return (
+    <div className="calc-view-content">
+      <Panel title={`In ${p.years} years`} aside={p.adjustedForInflation ? "Today's money" : 'Future money'}>
+        <MetricRow label={p.adjustedForInflation ? "Projected value in today's money" : 'Projected value'} value={money(p.endingRealBalance)} />
+        {p.adjustedForInflation && <MetricRow label="Projected value in future money" value={money(p.endingBalance)} />}
+        <MetricRow label={`Range at ${p.lowReturn}% to ${p.highReturn}%`} value={`${money(p.endingLow)} to ${money(p.endingHigh)}`} />
+        <MetricRow label="Amount invested today" value={money(p.startingAmount)} />
+        <MetricRow label="Added each month" value={money(p.monthlyContribution)} />
+        <MetricRow label="Contributions over the period" value={money(p.totalContributions)} />
+        <MetricRow label="Return earned over the period" value={money(p.totalReturn)} />
+        {p.adjustedForInflation && <MetricRow label={`Return after ${p.inflationRate}% inflation`} value={pct(p.realReturn, 2)} />}
+      </Panel>
+      {p.payoff && (
+        <Panel title="Mortgage payoff">
+          <MetricRow label="Paid off" value={p.payoff.date ?? '—'} />
+          <MetricRow label="Time from now" value={formatMonths(p.payoff.month)} />
+          {p.payoff.investmentAtPayoff != null && <MetricRow label="Investments at payoff" value={money(p.payoff.investmentAtPayoff)} />}
+          <Note>After the payoff, the money that went to the mortgage payment could be invested. The projection keeps contributions as they are.</Note>
+        </Panel>
+      )}
+      {timeline && <ChartPanel data={timeline} />}
+      {yearly && <ChartPanel data={yearly} />}
+      <DataTable table={table} scrollable />
+      <Note>
+        Returns are assumed to be steady. For other contribution schedules, open the{' '}
+        <a href="#/calculators/investment" className="text-primary underline">Investment calculator</a>.
+      </Note>
+    </div>
+  )
+}
+
 export function BudgetResults({ result: r, input, actions }: { result: BudgetResult; input: BudgetInput; actions: BudgetActions }) {
   const [view, setView] = useState<View>('cashflow')
   const money = useSnapshotCurrency()
@@ -78,6 +137,7 @@ export function BudgetResults({ result: r, input, actions }: { result: BudgetRes
     { value: 'cashflow', label: 'Cash flow' },
     ...(r.income.anyGross ? [{ value: 'income' as const, label: 'Income and taxes' }] : []),
     ...(m ? [{ value: 'home' as const, label: 'Home and equity' }] : []),
+    ...(r.investment ? [{ value: 'investments' as const, label: 'Investments' }] : []),
     { value: 'plan', label: 'Plan' },
   ]
   const active = views.some((item) => item.value === view) ? view : 'cashflow'
@@ -101,6 +161,12 @@ export function BudgetResults({ result: r, input, actions }: { result: BudgetRes
       text: `Add the balance and rate of “${candidate.label.trim() || 'your mortgage'}” to see interest, principal and equity.`,
       action: 'Add mortgage details',
       run: () => actions.addLoan(candidate.id),
+    })
+    prompts.push({
+      id: 'loan-import',
+      text: 'Already saved a mortgage, amortization or loan calculation? Copy it into this budget.',
+      action: 'Import from saved mortgage',
+      run: () => actions.importMortgage(candidate.id),
     })
   } else if (m && loanLine && m.homeValue == null) {
     prompts.push({
@@ -265,6 +331,8 @@ export function BudgetResults({ result: r, input, actions }: { result: BudgetRes
           </div>
         )}
 
+        {active === 'investments' && r.investment && <InvestmentView projection={r.investment} chart={chart} />}
+
         {active === 'plan' && (
           <div className="calc-view-content">
             <Panel title="Needs, wants and saving" aside="Share of pay after tax">
@@ -305,6 +373,7 @@ export function BudgetResults({ result: r, input, actions }: { result: BudgetRes
           'The savings rate is the share of pay after tax that is not spent on needs or wants, including retirement and unspent money.',
           ...(r.income.anyGross ? ['Take-home pay from pay before tax is a 2026 estimate, not a tax return. Credits, other income and local taxes are not modeled.'] : []),
           ...(m ? ['Mortgage figures assume the rate stays the same and the payment does not change.'] : []),
+          ...(r.investment ? [`Investments assume a steady ${r.investment.returnRate}% yearly return, compounded monthly. ${r.investment.adjustedForInflation ? `Future values are shown in today's money at ${r.investment.inflationRate}% inflation.` : 'Future values are not adjusted for inflation.'} Taxes and fees are not included.`] : []),
         ]}
       />
     </div>

@@ -24,6 +24,7 @@ const incomeSchema = z.object({
   benefitDeductions: optionalNumber(money),
   matchPercent: optionalNumber(percent),
   matchCapPercent: optionalNumber(percent),
+  sourceName: z.string().max(200).optional(),
 })
 
 const loanSchema = z.object({
@@ -40,6 +41,23 @@ const loanSchema = z.object({
   homeValue: optionalNumber(money),
   appreciation: optionalNumber(z.number().finite().min(-50, 'Use -50% or more').max(50, 'Use 50% or less')),
   extraMonthly: optionalNumber(money),
+  sourceName: z.string().max(200).optional(),
+})
+
+const returnRate = z.number().finite('Enter a return').min(-50, 'Use -50% or more').max(50, 'Use 50% or less')
+
+const investmentSchema = z.object({
+  enabled: z.boolean(),
+  currentAmount: z.number(),
+  returnRate: z.number(),
+  adjustForInflation: z.boolean(),
+  inflationRate: z.number(),
+  years: z.number(),
+  contributions: z.enum(['budget', 'custom', 'none']),
+  monthlyContribution: optionalNumber(z.number()),
+  lowReturn: optionalNumber(z.number()),
+  highReturn: optionalNumber(z.number()),
+  sourceName: z.string().max(200).optional(),
 })
 
 const expenseSchema = z.object({
@@ -72,6 +90,7 @@ export const budgetSchema = z.object({
     emergencyFund: money,
     showLines: z.boolean(),
   }),
+  investment: investmentSchema.optional(),
   asOfYear: z.number().int().min(1900).max(2200),
   asOfMonth: z.number().int().min(1).max(12),
 })
@@ -163,6 +182,29 @@ export function validateBudget(input: BudgetInput) {
       if (loan.startYear == null || loan.startMonth == null) errors[`expenses.${index}.loan.startMonth`] = 'Choose when the first payment was due'
     }
   })
+
+  const investment = data.investment
+  // A removed investment is kept so it can be added again, but its values no longer block the budget.
+  if (investment?.enabled) {
+    const checks: [string, z.ZodTypeAny][] = [
+      ['currentAmount', money],
+      ['returnRate', returnRate],
+      ['inflationRate', z.number().finite('Enter an inflation rate').min(-10, 'Use -10% or more').max(30, 'Use 30% or less')],
+      ['years', z.number().finite('Enter a number of years').int('Use whole years').min(1, 'Use at least 1 year').max(60, 'Use 60 years or fewer')],
+      ['monthlyContribution', money],
+      ['lowReturn', returnRate],
+      ['highReturn', returnRate],
+    ]
+    for (const [key, schema] of checks) {
+      const value = investment[key as keyof typeof investment]
+      if (value === undefined) continue
+      const checked = schema.safeParse(value)
+      if (!checked.success) errors[`investment.${key}`] = checked.error.errors[0]?.message ?? 'Check this value'
+    }
+    if (investment.lowReturn != null && investment.highReturn != null && investment.lowReturn > investment.highReturn) {
+      errors['investment.lowReturn'] = 'The lower return must not be above the higher return'
+    }
+  }
 
   if (Object.keys(errors).length > 0) return { valid: false as const, errors }
   return { valid: true as const, data }
