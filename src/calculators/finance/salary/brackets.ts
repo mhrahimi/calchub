@@ -1,5 +1,5 @@
 import { getFederalConfig, getRegionalConfig } from '@/tax/registry'
-import { applyProgressiveBrackets, getBracketsForStatus } from '@/tax/engine/progressiveTax'
+import { computeFederalTaxFor, computeJurisdictionTax, getBracketsForStatus, zeroTaxThreshold } from '@/tax/engine/progressiveTax'
 import type { FilingStatus, TaxBracket, TaxCountry } from '@/tax/types'
 
 export interface TaxRatePoint {
@@ -49,11 +49,6 @@ function rateAt(brackets: TaxBracket[], taxable: number): number {
   return rate
 }
 
-function taxAt(brackets: TaxBracket[], taxable: number): number {
-  if (brackets.length === 0 || taxable <= 0) return 0
-  return applyProgressiveBrackets(taxable, brackets).tax
-}
-
 function finiteUpper(brackets: TaxBracket[]): number {
   const caps = brackets
     .map((b) => b.upper)
@@ -92,12 +87,22 @@ export function buildTaxBracketAnalysis(options: {
     : 0
 
   const taxableOf = (gross: number, std: number) => Math.max(0, gross - pretax - std)
+  const abatement = regionalConfig.federalAbatementRate ?? 0
+  const fedZero = zeroTaxThreshold(federalConfig, options.filingStatus)
+  const regZero = zeroTaxThreshold(regionalConfig, options.filingStatus)
+  const federalTaxAt = (taxable: number) =>
+    taxable <= 0 ? 0 : computeFederalTaxFor(taxable, federalConfig, regionalConfig, options.filingStatus).tax
+  const regionalTaxAt = (taxable: number) =>
+    taxable <= 0 ? 0 : computeJurisdictionTax(taxable, regionalConfig, options.filingStatus).tax
+  // Marginal rates: the basic personal credit makes the first dollars tax-free.
+  const federalRateAt = (taxable: number) => (taxable <= fedZero ? 0 : rateAt(federalBrackets, taxable) * (1 - abatement))
+  const regionalRateAt = (taxable: number) => (taxable <= regZero ? 0 : rateAt(regionalBrackets, taxable))
 
   const ratesAtGross = (gross: number): TaxRatePoint => {
     const fedTaxable = taxableOf(gross, fedStd)
     const regTaxable = taxableOf(gross, regStd)
-    const federalTax = taxAt(federalBrackets, fedTaxable)
-    const regionalTax = taxAt(regionalBrackets, regTaxable)
+    const federalTax = federalTaxAt(fedTaxable)
+    const regionalTax = regionalTaxAt(regTaxable)
     const totalTax = federalTax + regionalTax
     if (gross <= 0) return { gross: 0, federal: 0, regional: 0, total: 0 }
     return {
@@ -117,6 +122,8 @@ export function buildTaxBracketAnalysis(options: {
   )
 
   const transitionGrosses: number[] = [0, markerGross, scaleMax]
+  if (fedZero > 0) transitionGrosses.push(grossForTaxable(fedZero, pretax, fedStd))
+  if (regZero > 0) transitionGrosses.push(grossForTaxable(regZero, pretax, regStd))
   for (const bracket of federalBrackets) {
     transitionGrosses.push(grossForTaxable(bracket.lower, pretax, fedStd))
     if (Number.isFinite(bracket.upper)) {
@@ -149,6 +156,8 @@ export function buildTaxBracketAnalysis(options: {
 
   const bounds = uniqueSorted([
     0,
+    ...(fedZero > 0 ? [grossForTaxable(fedZero, pretax, fedStd)] : []),
+    ...(regZero > 0 ? [grossForTaxable(regZero, pretax, regStd)] : []),
     ...federalBrackets.flatMap((b) => [
       grossForTaxable(b.lower, pretax, fedStd),
       ...(Number.isFinite(b.upper) ? [grossForTaxable(b.upper as number, pretax, fedStd)] : []),
@@ -175,8 +184,8 @@ export function buildTaxBracketAnalysis(options: {
     if (lower >= markerGross) continue
 
     const probe = Math.min(upper - 0.01, lower + Math.max(1, (upper - lower) / 2))
-    const federalRate = rateAt(federalBrackets, taxableOf(probe, fedStd))
-    const regionalRate = rateAt(regionalBrackets, taxableOf(probe, regStd))
+    const federalRate = round4(federalRateAt(taxableOf(probe, fedStd)))
+    const regionalRate = regionalRateAt(taxableOf(probe, regStd))
     const combinedRate = round4(federalRate + regionalRate)
     const federalShare = combinedRate > 0 ? round4(federalRate / combinedRate) : 0
     const regionalShare = combinedRate > 0 ? round4(regionalRate / combinedRate) : 0
@@ -184,12 +193,12 @@ export function buildTaxBracketAnalysis(options: {
     const segmentEnd = Math.min(markerGross, upper)
     const incomeInBracket = round2(Math.max(0, segmentEnd - lower))
     const federalTaxInBracket = round2(
-      taxAt(federalBrackets, taxableOf(segmentEnd, fedStd)) -
-        taxAt(federalBrackets, taxableOf(lower, fedStd)),
+      federalTaxAt(taxableOf(segmentEnd, fedStd)) -
+        federalTaxAt(taxableOf(lower, fedStd)),
     )
     const regionalTaxInBracket = round2(
-      taxAt(regionalBrackets, taxableOf(segmentEnd, regStd)) -
-        taxAt(regionalBrackets, taxableOf(lower, regStd)),
+      regionalTaxAt(taxableOf(segmentEnd, regStd)) -
+        regionalTaxAt(taxableOf(lower, regStd)),
     )
     const taxInBracket = round2(federalTaxInBracket + regionalTaxInBracket)
     cumulativeTax = round2(cumulativeTax + taxInBracket)

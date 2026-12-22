@@ -68,6 +68,7 @@ export const UNITS: Unit[] = [
   { id: 'ft', label: 'Foot', symbol: 'ft', dimension: 'length', factor: 0.3048, kind: 'multiplicative' },
   { id: 'yd', label: 'Yard', symbol: 'yd', dimension: 'length', factor: 0.9144, kind: 'multiplicative' },
   { id: 'mi', label: 'Mile', symbol: 'mi', dimension: 'length', factor: 1609.344, kind: 'multiplicative' },
+  { id: 'nmi', label: 'Nautical mile', symbol: 'nmi', dimension: 'length', factor: 1852, kind: 'multiplicative' },
 
   // Area (base: m²)
   { id: 'm2', label: 'Square meter', symbol: 'm²', dimension: 'area', factor: 1, kind: 'multiplicative' },
@@ -76,6 +77,8 @@ export const UNITS: Unit[] = [
   { id: 'ft2', label: 'Square foot', symbol: 'ft²', dimension: 'area', factor: 0.09290304, kind: 'multiplicative' },
   { id: 'in2', label: 'Square inch', symbol: 'in²', dimension: 'area', factor: 0.00064516, kind: 'multiplicative' },
   { id: 'acre', label: 'Acre', symbol: 'ac', dimension: 'area', factor: 4046.8564224, kind: 'multiplicative' },
+  { id: 'yd2', label: 'Square yard', symbol: 'yd²', dimension: 'area', factor: 0.83612736, kind: 'multiplicative' },
+  { id: 'mi2', label: 'Square mile', symbol: 'mi²', dimension: 'area', factor: 2589988.110336, kind: 'multiplicative' },
   { id: 'ha', label: 'Hectare', symbol: 'ha', dimension: 'area', factor: 10000, kind: 'multiplicative' },
 
   // Volume (base: m³)
@@ -83,6 +86,10 @@ export const UNITS: Unit[] = [
   { id: 'l', label: 'Liter', symbol: 'L', dimension: 'volume', factor: 0.001, kind: 'multiplicative' },
   { id: 'ml', label: 'Milliliter', symbol: 'mL', dimension: 'volume', factor: 1e-6, kind: 'multiplicative' },
   { id: 'gal', label: 'US gallon', symbol: 'gal', dimension: 'volume', factor: 0.003785411784, kind: 'multiplicative' },
+  { id: 'qt', label: 'US quart', symbol: 'qt', dimension: 'volume', factor: 0.000946352946, kind: 'multiplicative' },
+  { id: 'pt', label: 'US pint', symbol: 'pt', dimension: 'volume', factor: 0.000473176473, kind: 'multiplicative' },
+  { id: 'cup', label: 'US cup', symbol: 'cup', dimension: 'volume', factor: 0.0002365882365, kind: 'multiplicative' },
+  { id: 'floz', label: 'US fluid ounce', symbol: 'fl oz', dimension: 'volume', factor: 0.0000295735295625, kind: 'multiplicative' },
   { id: 'ft3', label: 'Cubic foot', symbol: 'ft³', dimension: 'volume', factor: 0.028316846592, kind: 'multiplicative' },
   { id: 'in3', label: 'Cubic inch', symbol: 'in³', dimension: 'volume', factor: 1.6387064e-5, kind: 'multiplicative' },
 
@@ -90,6 +97,7 @@ export const UNITS: Unit[] = [
   { id: 'kg', label: 'Kilogram', symbol: 'kg', dimension: 'mass', factor: 1, kind: 'multiplicative' },
   { id: 'g', label: 'Gram', symbol: 'g', dimension: 'mass', factor: 0.001, kind: 'multiplicative' },
   { id: 'lb', label: 'Pound', symbol: 'lb', dimension: 'mass', factor: 0.45359237, kind: 'multiplicative' },
+  { id: 'mg', label: 'Milligram', symbol: 'mg', dimension: 'mass', factor: 1e-6, kind: 'multiplicative' },
   { id: 'oz', label: 'Ounce', symbol: 'oz', dimension: 'mass', factor: 0.028349523125, kind: 'multiplicative' },
   { id: 't', label: 'Metric ton', symbol: 't', dimension: 'mass', factor: 1000, kind: 'multiplicative' },
 
@@ -127,6 +135,7 @@ export const UNITS: Unit[] = [
   { id: 'kph', label: 'Kilometers per hour', symbol: 'km/h', dimension: 'speed', factor: 1000 / 3600, kind: 'multiplicative' },
   { id: 'mph', label: 'Miles per hour', symbol: 'mph', dimension: 'speed', factor: 1609.344 / 3600, kind: 'multiplicative' },
   { id: 'fps', label: 'Feet per second', symbol: 'ft/s', dimension: 'speed', factor: 0.3048, kind: 'multiplicative' },
+  { id: 'knot', label: 'Knot', symbol: 'kn', dimension: 'speed', factor: 1852 / 3600, kind: 'multiplicative' },
 
   // Time (base: second)
   { id: 's', label: 'Second', symbol: 's', dimension: 'time', factor: 1, kind: 'multiplicative' },
@@ -141,6 +150,7 @@ export const UNITS: Unit[] = [
   { id: 'kpa', label: 'Kilopascal', symbol: 'kPa', dimension: 'pressure', factor: 1000, kind: 'multiplicative' },
   { id: 'bar', label: 'Bar', symbol: 'bar', dimension: 'pressure', factor: 100000, kind: 'multiplicative' },
   { id: 'psi', label: 'PSI', symbol: 'psi', dimension: 'pressure', factor: 6894.757293168, kind: 'multiplicative' },
+  { id: 'mmhg', label: 'Millimeter of mercury', symbol: 'mmHg', dimension: 'pressure', factor: 133.322387415, kind: 'multiplicative' },
   { id: 'atm', label: 'Atmosphere', symbol: 'atm', dimension: 'pressure', factor: 101325, kind: 'multiplicative' },
 
   // Energy (base: J)
@@ -157,12 +167,17 @@ export const UNITS: Unit[] = [
   { id: 'kw', label: 'Kilowatt', symbol: 'kW', dimension: 'power', factor: 1000, kind: 'multiplicative' },
   { id: 'hp', label: 'Horsepower', symbol: 'hp', dimension: 'power', factor: 745.69987158227, kind: 'multiplicative' },
 
-  // Data storage (base: byte, binary)
+  // Data storage (base: byte). Decimal (SI) prefixes use powers of 1,000; binary (IEC) prefixes use powers of 1,024.
+  // The ids kb/mb/gb/tb keep their historical 1,024 factors so saved calculations stay valid; they are now labelled KiB/MiB/GiB/TiB.
   { id: 'byte', label: 'Byte', symbol: 'B', dimension: 'dataStorage', factor: 1, kind: 'multiplicative' },
-  { id: 'kb', label: 'Kilobyte', symbol: 'KB', dimension: 'dataStorage', factor: 1024, kind: 'multiplicative' },
-  { id: 'mb', label: 'Megabyte', symbol: 'MB', dimension: 'dataStorage', factor: 1024 ** 2, kind: 'multiplicative' },
-  { id: 'gb', label: 'Gigabyte', symbol: 'GB', dimension: 'dataStorage', factor: 1024 ** 3, kind: 'multiplicative' },
-  { id: 'tb', label: 'Terabyte', symbol: 'TB', dimension: 'dataStorage', factor: 1024 ** 4, kind: 'multiplicative' },
+  { id: 'kbyte', label: 'Kilobyte (1,000 B)', symbol: 'kB', dimension: 'dataStorage', factor: 1e3, kind: 'multiplicative' },
+  { id: 'mbyte', label: 'Megabyte (1,000,000 B)', symbol: 'MB', dimension: 'dataStorage', factor: 1e6, kind: 'multiplicative' },
+  { id: 'gbyte', label: 'Gigabyte (10⁹ B)', symbol: 'GB', dimension: 'dataStorage', factor: 1e9, kind: 'multiplicative' },
+  { id: 'tbyte', label: 'Terabyte (10¹² B)', symbol: 'TB', dimension: 'dataStorage', factor: 1e12, kind: 'multiplicative' },
+  { id: 'kb', label: 'Kibibyte (1,024 B)', symbol: 'KiB', dimension: 'dataStorage', factor: 1024, kind: 'multiplicative' },
+  { id: 'mb', label: 'Mebibyte (1,024² B)', symbol: 'MiB', dimension: 'dataStorage', factor: 1024 ** 2, kind: 'multiplicative' },
+  { id: 'gb', label: 'Gibibyte (1,024³ B)', symbol: 'GiB', dimension: 'dataStorage', factor: 1024 ** 3, kind: 'multiplicative' },
+  { id: 'tb', label: 'Tebibyte (1,024⁴ B)', symbol: 'TiB', dimension: 'dataStorage', factor: 1024 ** 4, kind: 'multiplicative' },
 
   // Data transfer (base: bps)
   { id: 'bps', label: 'Bits per second', symbol: 'bps', dimension: 'dataTransfer', factor: 1, kind: 'multiplicative' },

@@ -11,5 +11,7 @@ export interface DtiResult {
   housingCost: number
   totalDebt: number
   withinGuideline: boolean
+  /** Back-end DTI guideline (%) entered by the user. */
+  guideline: number
   breakdown: { label: string; amount: number }[]
 }

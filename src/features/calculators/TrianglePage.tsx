@@ -21,6 +21,7 @@ export default function TrianglePage() {
     explain: explainTriangle,
     buildTable: buildTriangleTable,
     live: true,
+    showTable: false,
     getShareText: (r) =>
       r.solutions.length
         ? `Triangle: sides ${r.solutions[0].sideA.toFixed(2)}, ${r.solutions[0].sideB.toFixed(2)}, ${r.solutions[0].sideC.toFixed(2)}`
@@ -48,8 +49,6 @@ export default function TrianglePage() {
                   labels={{ a: `a=${s.sideA.toFixed(2)}`, b: `b=${s.sideB.toFixed(2)}`, c: `c=${s.sideC.toFixed(2)}` }}
                 />
                 <MetricRow label="Sides a / b / c" value={`${s.sideA.toFixed(4)} / ${s.sideB.toFixed(4)} / ${s.sideC.toFixed(4)}`} />
-                <MetricRow label="Angles (A/B/C)" value={`${s.angleA.toFixed(1)}° / ${s.angleB.toFixed(1)}° / ${s.angleC.toFixed(1)}°`} />
-                <MetricRow label="Perimeter" value={s.perimeter.toFixed(4)} />
               </Panel>
             </div>
           ))

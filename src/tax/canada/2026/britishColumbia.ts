@@ -5,6 +5,7 @@ export const britishColumbia2026: TaxJurisdictionConfig = {
   country: 'CA',
   year: 2026,
   name: 'British Columbia',
+  basicPersonalCredit: { amount: 13216, creditRate: 0.056 },
   brackets: [
     { lower: 0, upper: 50363, rate: 0.056 },
     { lower: 50363, upper: 100728, rate: 0.077 },
@@ -16,5 +17,6 @@ export const britishColumbia2026: TaxJurisdictionConfig = {
   ],
   metadata: {
     source: 'CRA 2026 provincial brackets',
+    notes: ['Basic personal amount is applied; the 2026 amount is provisional.'],
   },
 }

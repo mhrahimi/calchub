@@ -2,6 +2,7 @@ import { useContext, useSyncExternalStore } from 'react'
 import { ComposedChart, Line, Area, Bar, PieChart, Pie, Cell, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, ReferenceLine, ReferenceDot } from 'recharts'
 import type { ChartData } from '@/calculators/types'
 import { ErrorBoundary } from '@/components/ErrorBoundary'
+import { SankeyChart } from './SankeyChart'
 import { CurrencyDisplayContext, SnapshotFormatContext, useSnapshotCurrency } from './SnapshotFormat'
 import { snapshotText } from '@/exports/provenance'
 import { chartValue, mergeChartSeries, seriesColor, sliceColors } from '@/utils/chartPresentation'
@@ -22,7 +23,7 @@ function ChartPanelInner({data}:ChartPanelProps) {
   const numericX=data.xType!=='category'&&rows.every(row=>typeof row.x==='number')
   const value=(v:number)=>data.valueFormat==='currency'?money(v):chartValue(v,data,p)
   const tick=(v:number)=>new Intl.NumberFormat(locale,{notation:'compact',maximumFractionDigits:1}).format(v).replace(/^-/, '−')+(data.valueFormat==='percent'?'%':'')
-  const xTick=(v:number|string)=>data.xType==='time'?new Intl.DateTimeFormat(locale,{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(Number(v))):typeof v==='number'?displayNumber(v,locale,2):String(v)
+  const xTick=(v:number|string)=>data.xType==='time'?new Intl.DateTimeFormat(locale,{month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(Number(v))):typeof v==='number'?(/calendar year/i.test(data.xLabel??'')?String(v):displayNumber(v,locale,2)):String(v)
   const currentSeries=data.series.filter(s=>!s.baseline)
   const currentTotal=(x:string|number)=>currentSeries.reduce((total,s)=>total+(s.data.find(d=>d.x===x)?.y??0),0)
   // Stacked charts can have negative series (e.g. net capital after withdrawals) even when
@@ -62,4 +63,4 @@ function ChartPanelInner({data}:ChartPanelProps) {
     <details className="mt-3 text-xs"><summary className="cursor-pointer text-primary py-2">View chart data</summary><div className="overflow-auto max-h-64">{data.type==='pie'?<table className="w-full tabular-nums"><caption className="sr-only">{data.title}</caption><thead><tr><th className="text-left p-2">Category</th><th className="text-right p-2">Amount</th><th className="text-right p-2">Share</th></tr></thead><tbody>{pieItems.map((d,index)=><tr key={index} className="border-t border-border/60"><th scope="row" className="text-left p-2 font-normal">{String(d.x)}</th><td className="text-right p-2 whitespace-nowrap">{value(d.y)}</td><td className="text-right p-2 whitespace-nowrap">{share(d.y)}</td></tr>)}{pieItems.length>0&&<tr className="border-t border-border/60"><th scope="row" className="text-left p-2 font-normal">Total</th><td className="text-right p-2 whitespace-nowrap">{value(pieTotal)}</td><td className="text-right p-2 whitespace-nowrap">100%</td></tr>}</tbody></table>:<table className="w-full tabular-nums"><caption className="sr-only">{data.title}</caption><thead><tr><th className="text-left p-2">{data.xLabel??'Category'}</th>{data.series.map(s=><th key={s.name} className="text-right p-2">{s.name}{data.yLabel?` (${text(data.yLabel)})`:''}</th>)}</tr></thead><tbody>{rows.map((row,index)=><tr key={index} className="border-t border-border/60"><th scope="row" className="text-left p-2 font-normal">{xTick(row.x as string|number)}</th>{data.series.map(s=><td key={s.name} className="text-right p-2 whitespace-nowrap">{typeof row[s.name]==='number'?(data.hideValueAxis?'●':value(row[s.name] as number)):'—'}</td>)}</tr>)}</tbody></table>}</div></details>
   </figure>
 }
-export function ChartPanel({data}:ChartPanelProps) {return <ErrorBoundary fallback={<p role="status" className="text-sm text-text-secondary">Chart unavailable. Use the result table below.</p>}><ChartPanelInner data={data}/></ErrorBoundary>}
+export function ChartPanel({data}:ChartPanelProps) {if(data.type==='sankey')return <SankeyChart data={data}/>;return <ErrorBoundary fallback={<p role="status" className="text-sm text-text-secondary">Chart unavailable. Use the result table below.</p>}><ChartPanelInner data={data}/></ErrorBoundary>}

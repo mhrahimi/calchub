@@ -47,7 +47,38 @@ export function applyProgressiveBrackets(
     effectiveRate: income > 0 ? totalTax / income : 0,
     bracketBreakdown,
     surtax: 0,
+    credit: 0,
   }
+}
+
+/** Basic personal amount after any income-tested reduction (federal Canada). */
+export function basicPersonalAmount(config: TaxJurisdictionConfig, netIncome: number): number {
+  const bpa = config.basicPersonalCredit
+  if (!bpa) return 0
+  const { amount, minimumAmount, phaseOutStart, phaseOutEnd } = bpa
+  if (minimumAmount === undefined || phaseOutStart === undefined || phaseOutEnd === undefined || netIncome <= phaseOutStart) return amount
+  if (netIncome >= phaseOutEnd) return minimumAmount
+  return amount - ((amount - minimumAmount) * (netIncome - phaseOutStart)) / (phaseOutEnd - phaseOutStart)
+}
+
+/**
+ * Taxable income below which the basic personal credit wipes out all tax.
+ * Returns 0 when the jurisdiction has no credit. Assumes the credit offsets the
+ * lowest brackets first, which holds because credit rate equals the first bracket rate.
+ */
+export function zeroTaxThreshold(config: TaxJurisdictionConfig, filingStatus: FilingStatus): number {
+  const bpa = config.basicPersonalCredit
+  if (!bpa || config.noIncomeTax) return 0
+  let remaining = bpa.amount * bpa.creditRate
+  let threshold = 0
+  for (const bracket of getBracketsForStatus(config, filingStatus)) {
+    const width = bracket.upper - bracket.lower
+    const taxHere = width * bracket.rate
+    if (remaining <= taxHere || !Number.isFinite(width)) return bracket.lower + remaining / bracket.rate
+    remaining -= taxHere
+    threshold = bracket.upper
+  }
+  return threshold
 }
 
 export function applySurtaxes(taxableIncome: number, surtaxes: SurtaxRule[] | undefined): number {
@@ -87,14 +118,17 @@ export function computeJurisdictionTax(
       effectiveRate: 0,
       bracketBreakdown: [],
       surtax: 0,
+      credit: 0,
     }
   }
 
   const brackets = getBracketsForStatus(config, filingStatus)
   const base = applyProgressiveBrackets(taxableIncome, brackets)
   const surtax = applySurtaxes(taxableIncome, config.surtaxes)
-  const tax = round2(base.tax + surtax)
-  let marginalRate = base.marginalRate
+  const beforeCredit = round2(base.tax + surtax)
+  const credit = Math.min(beforeCredit, round2(basicPersonalAmount(config, taxableIncome) * (config.basicPersonalCredit?.creditRate ?? 0)))
+  const tax = round2(beforeCredit - credit)
+  let marginalRate = taxableIncome > zeroTaxThreshold(config, filingStatus) ? base.marginalRate : 0
   if (config.surtaxes) {
     for (const rule of config.surtaxes) {
       if (taxableIncome > rule.threshold) {
@@ -108,6 +142,27 @@ export function computeJurisdictionTax(
     effectiveRate: taxableIncome > 0 ? tax / taxableIncome : 0,
     bracketBreakdown: base.bracketBreakdown,
     surtax,
+    credit,
+  }
+}
+
+/** Federal tax for a taxpayer in `regional`, after the federal basic personal credit and any regional abatement. */
+export function computeFederalTaxFor(
+  taxableIncome: number,
+  federal: TaxJurisdictionConfig,
+  regional: TaxJurisdictionConfig,
+  filingStatus: FilingStatus,
+): ProgressiveTaxResult & { abatement: number } {
+  const result = computeJurisdictionTax(taxableIncome, federal, filingStatus)
+  const rate = regional.federalAbatementRate ?? 0
+  if (rate <= 0) return { ...result, abatement: 0 }
+  const abatement = round2(result.tax * rate)
+  return {
+    ...result,
+    tax: round2(result.tax - abatement),
+    marginalRate: result.marginalRate * (1 - rate),
+    effectiveRate: taxableIncome > 0 ? round2(result.tax - abatement) / taxableIncome : 0,
+    abatement,
   }
 }
 
@@ -126,7 +181,7 @@ export function computeCombinedTax(options: {
     : 0
   const taxableIncome = Math.max(0, options.grossIncome - pretax - stdDeduction)
 
-  const federal = computeJurisdictionTax(taxableIncome, options.federal, options.filingStatus)
+  const federal = computeFederalTaxFor(taxableIncome, options.federal, options.regional, options.filingStatus)
   const regionalStandardDeduction = useStd ? (options.regional.standardDeductionByStatus?.[options.filingStatus] ?? 0) : 0
   const regionalTaxableIncome = Math.max(0, options.grossIncome - pretax - regionalStandardDeduction)
   const regional = computeJurisdictionTax(regionalTaxableIncome, options.regional, options.filingStatus)
@@ -148,6 +203,9 @@ export function computeCombinedTax(options: {
     regionalBreakdown: regional.bracketBreakdown,
     federalSurtax: federal.surtax,
     regionalSurtax: regional.surtax,
+    federalCredit: federal.credit,
+    regionalCredit: regional.credit,
+    federalAbatement: federal.abatement,
     standardDeduction: stdDeduction,
     pretaxDeductions: pretax,
   }

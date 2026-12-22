@@ -1,3 +1,4 @@
+import { currencySymbol } from '@/utils/currency'
 import { useState } from 'react'
 import { Landmark, Percent } from 'lucide-react'
 import { CalculatorLayout } from '@/components/calculator/CalculatorLayout'
@@ -60,14 +61,13 @@ export default function IncomeTaxPage() {
           <MetricRow label="Regional taxable income" value={formatResultCurrency(r.regionalTaxableIncome)} />
           <MetricRow label="Federal tax" value={formatResultCurrency(r.federalTax)} />
           <MetricRow label="State / provincial" value={formatResultCurrency(r.regionalTax)} />
-          <MetricRow label="Effective rate" value={`${(r.effectiveRate * 100).toFixed(2)}%`} />
-          <MetricRow label="Marginal rate" value={`${(r.marginalRate * 100).toFixed(2)}%`} />
         </Panel>
         <Assumptions
           title="What this estimate includes"
           items={[
             'This is a rough headline estimate using published statutory brackets.',
-            'Credits, local taxes, and many deductions are not modeled.',
+            r.coverage.included.length ? `Included: ${r.coverage.included.join('; ')}.` : 'Included: statutory income-tax brackets.',
+            r.coverage.excluded.length ? `Not modeled: ${r.coverage.excluded.join('; ')}.` : 'Not modeled: other credits, local taxes and most deductions.',
             r.coverage.jurisdiction ? `Coverage: ${r.coverage.jurisdiction}, tax year ${r.coverage.taxYear}.` : 'Coverage depends on the selected jurisdiction and tax year.',
           ]}
         />
@@ -132,7 +132,7 @@ export default function IncomeTaxPage() {
           <CalcSection index={2} title="Your income">
             <Input
               label="Gross income"
-              prefix="$"
+              prefix={currencySymbol()}
               grouped
               value={form.grossIncome}
               onValueChange={(n) => set('grossIncome', n)}
@@ -140,7 +140,7 @@ export default function IncomeTaxPage() {
             />
             <Input
               label="Pretax deductions"
-              prefix="$"
+              prefix={currencySymbol()}
               grouped
               value={form.pretaxDeductions}
               onValueChange={(n) => set('pretaxDeductions', n)}

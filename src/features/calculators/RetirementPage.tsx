@@ -1,3 +1,4 @@
+import { currencySymbol } from '@/utils/currency'
 import { useState } from 'react'
 import { CalendarDays, Wallet } from 'lucide-react'
 import { CalculatorLayout } from '@/components/calculator/CalculatorLayout'
@@ -73,6 +74,18 @@ export default function RetirementPage() {
         : `Retirement: projected ${formatResultCurrency(r.projectedBalance)} vs required ${formatResultCurrency(r.requiredBalance)}`,
     renderResults: (r, input, formatResultCurrency) => (
       <div className="calc-results">
+        <HeroResult
+          eyebrow={r.shortfallOrSurplus >= 0 ? 'SURPLUS AT RETIREMENT' : 'SHORTFALL AT RETIREMENT'}
+          title={r.shortfallOrSurplus >= 0 ? 'Surplus at retirement' : 'Shortfall at retirement'}
+          amount={formatResultCurrency(Math.abs(r.shortfallOrSurplus))}
+          caption={<p className="calc-hero-caption">Projected {formatResultCurrency(r.projectedBalance)} vs required {formatResultCurrency(r.requiredBalance)}.</p>}
+        />
+        <KeyMetrics items={[
+          { icon: <Wallet aria-hidden="true" />, label: 'Required first-year contribution', value: formatResultCurrency(r.requiredAnnualContribution) },
+          { icon: <CalendarDays aria-hidden="true" />, label: 'Years to retirement', value: String(r.yearsToRetirement) },
+          ...(r.depletionAge != null ? [{ icon: <CalendarDays aria-hidden="true" />, label: 'Savings depleted at age', value: String(r.depletionAge) }] : []),
+          ...(r.totalUnmetSpending !== undefined && r.totalUnmetSpending > 0 ? [{ icon: <Wallet aria-hidden="true" />, label: 'Unmet retirement spending', value: formatResultCurrency(r.totalUnmetSpending) }] : []),
+        ]} />
         {input.contributionPath === 'income' && r.estimatedNetAnnual != null && (
           <Panel title="From your paycheck">
             <MetricRow label="Estimated take-home" value={formatResultCurrency(r.estimatedNetAnnual)} />
@@ -85,24 +98,6 @@ export default function RetirementPage() {
             )}
           </Panel>
         )}
-        <HeroResult
-          eyebrow={r.shortfallOrSurplus >= 0 ? 'SURPLUS AT RETIREMENT' : 'SHORTFALL AT RETIREMENT'}
-          title={r.shortfallOrSurplus >= 0 ? 'Surplus at retirement' : 'Shortfall at retirement'}
-          amount={formatResultCurrency(Math.abs(r.shortfallOrSurplus))}
-          caption={<p className="calc-hero-caption">Projected {formatResultCurrency(r.projectedBalance)} vs required {formatResultCurrency(r.requiredBalance)}.</p>}
-        />
-        <KeyMetrics items={[
-          { icon: <Wallet aria-hidden="true" />, label: 'Projected balance', value: formatResultCurrency(r.projectedBalance) },
-          { icon: <CalendarDays aria-hidden="true" />, label: 'Years to retirement', value: String(r.yearsToRetirement) },
-        ]} />
-        <Panel title="What you would need">
-          <MetricRow label="Projected balance" value={formatResultCurrency(r.projectedBalance)} />
-          <MetricRow label="Required nest egg" value={formatResultCurrency(r.requiredBalance)} />
-          <MetricRow label="Required first-year contribution" value={formatResultCurrency(r.requiredAnnualContribution)} />
-          <MetricRow label="Years to retirement" value={String(r.yearsToRetirement)} />
-          {r.depletionAge != null && <MetricRow label="Savings depleted at age" value={String(r.depletionAge)} />}
-          {r.totalUnmetSpending !== undefined && <MetricRow label="Unmet retirement spending" value={formatResultCurrency(r.totalUnmetSpending)} />}
-        </Panel>
       </div>
     ),
   })
@@ -121,7 +116,7 @@ export default function RetirementPage() {
               <Input label="Current age" type="number" value={form.currentAge} onChange={(e) => set('currentAge', +e.target.value)} error={errors.currentAge} />
               <Input label="Retirement age" type="number" value={form.retirementAge} onChange={(e) => set('retirementAge', +e.target.value)} error={errors.retirementAge} />
             </div>
-            <Input label="Current investments" prefix="$" grouped value={form.currentSavings} onValueChange={(n) => set('currentSavings', n)} error={errors.currentSavings} />
+            <Input label="Current investments" prefix={currencySymbol()} grouped value={form.currentSavings} onValueChange={(n) => set('currentSavings', n)} error={errors.currentSavings} />
           </CalcSection>
           <CalcSection index={2} title="What you invest">
             <SegmentedControl
@@ -138,7 +133,7 @@ export default function RetirementPage() {
             />
             {income ? (
               <>
-                <Input label="Gross annual income" prefix="$" grouped value={form.grossIncome ?? 0} onValueChange={(n) => set('grossIncome', n)} error={errors.grossIncome} />
+                <Input label="Gross annual income" prefix={currencySymbol()} grouped value={form.grossIncome ?? 0} onValueChange={(n) => set('grossIncome', n)} error={errors.grossIncome} />
                 <Select
                   label="Country"
                   value={form.country ?? 'US'}
@@ -177,7 +172,7 @@ export default function RetirementPage() {
                 {errors.taxYear && <p role="alert" className="text-sm text-red-600">{errors.taxYear}</p>}
                 <Input
                   label="Other pre-tax deductions"
-                  prefix="$"
+                  prefix={currencySymbol()}
                   grouped
                   value={form.otherPretaxDeductions ?? 0}
                   onValueChange={(n) => set('otherPretaxDeductions', n)}
@@ -196,7 +191,7 @@ export default function RetirementPage() {
                   ]}
                 />
                 {investMode === 'fixed' ? (
-                  <Input label="Annual amount to invest" prefix="$" grouped value={form.investAmount ?? 0} onValueChange={(n) => set('investAmount', n)} error={errors.investAmount} />
+                  <Input label="Annual amount to invest" prefix={currencySymbol()} grouped value={form.investAmount ?? 0} onValueChange={(n) => set('investAmount', n)} error={errors.investAmount} />
                 ) : (
                   <Input
                     label={investMode === 'percent-net' ? 'Percent of take-home' : 'Percent of gross'}
@@ -251,7 +246,7 @@ export default function RetirementPage() {
               </>
             ) : (
               <>
-                <Input label="Annual contribution" prefix="$" grouped signed value={form.annualContribution} onValueChange={(n) => set('annualContribution', n)} hint="Negative amounts are withdrawals." error={errors.annualContribution} />
+                <Input label="Annual contribution" prefix={currencySymbol()} grouped signed value={form.annualContribution} onValueChange={(n) => set('annualContribution', n)} hint="Negative amounts are withdrawals." error={errors.annualContribution} />
                 <Input label="Contribution growth" suffix="%" type="number" signed value={form.contributionGrowth} onChange={(e) => set('contributionGrowth', +e.target.value)} error={errors.contributionGrowth} />
               </>
             )}
@@ -285,9 +280,9 @@ export default function RetirementPage() {
               error={errors.expectedReturn}
             />
             <Input label="Inflation" suffix="%" type="number" signed value={form.inflation} onChange={(e) => set('inflation', +e.target.value)} error={errors.inflation} />
-            <Input label="Retirement spending (annual)" prefix="$" grouped value={form.retirementSpending} onValueChange={(n) => set('retirementSpending', n)} error={errors.retirementSpending} />
+            <Input label="Retirement spending (annual)" prefix={currencySymbol()} grouped value={form.retirementSpending} onValueChange={(n) => set('retirementSpending', n)} error={errors.retirementSpending} />
             <Input label="Retirement duration (years)" type="number" value={form.retirementDuration} onChange={(e) => set('retirementDuration', +e.target.value)} error={errors.retirementDuration} />
-            <Input label="Other retirement income (annual)" prefix="$" grouped value={form.otherRetirementIncome} onValueChange={(n) => set('otherRetirementIncome', n)} error={errors.otherRetirementIncome} />
+            <Input label="Other retirement income (annual)" prefix={currencySymbol()} grouped value={form.otherRetirementIncome} onValueChange={(n) => set('otherRetirementIncome', n)} error={errors.otherRetirementIncome} />
             <Note>Your estimate updates automatically as you edit.</Note>
           </CalcSection>
         </div>

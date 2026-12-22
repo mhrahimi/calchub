@@ -5,6 +5,7 @@ export const manitoba2026: TaxJurisdictionConfig = {
   country: 'CA',
   year: 2026,
   name: 'Manitoba',
+  basicPersonalCredit: { amount: 15780, creditRate: 0.108 },
   brackets: [
     { lower: 0, upper: 47564, rate: 0.108 },
     { lower: 47564, upper: 101200, rate: 0.1275 },
@@ -12,5 +13,6 @@ export const manitoba2026: TaxJurisdictionConfig = {
   ],
   metadata: {
     source: 'CRA 2026 provincial brackets',
+    notes: ['Basic personal amount is applied; the 2026 amount is provisional.'],
   },
 }

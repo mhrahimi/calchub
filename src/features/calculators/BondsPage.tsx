@@ -1,9 +1,9 @@
+import { currencySymbol } from '@/utils/currency'
 import { CalendarDays, Percent } from 'lucide-react'
 import { CalculatorLayout } from '@/components/calculator/CalculatorLayout'
-import { CalcSection, HeroResult, KeyMetrics, Note, Panel } from '@/components/calculator/sections'
+import { CalcSection, HeroResult, KeyMetrics, Note } from '@/components/calculator/sections'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
-import { MetricRow } from '@/components/ui/ResultBlock'
 import { useCalculatorPage } from './useCalculatorPage'
 import {
   calculateBonds,
@@ -40,14 +40,9 @@ export default function BondsPage() {
         <KeyMetrics items={[
           { icon: <Percent aria-hidden="true" />, label: 'Current yield', value: `${r.currentYield.toFixed(2)}%` },
           { icon: <CalendarDays aria-hidden="true" />, label: 'Macaulay duration', value: `${r.macaulayDuration.toFixed(2)} years` },
+          { icon: <CalendarDays aria-hidden="true" />, label: 'Modified duration', value: `${r.modifiedDuration.toFixed(2)} years`, note: `≈ ${r.modifiedDuration.toFixed(2)}% price change per 1 point of yield` },
+          { icon: <Percent aria-hidden="true" />, label: 'Coupon payment', value: formatResultCurrency(r.couponPayment), note: `Convexity ${r.convexity.toFixed(2)}` },
         ]} />
-        <Panel title="Cash flow and risk">
-          <MetricRow label="Coupon payment" value={formatResultCurrency(r.couponPayment)} />
-          <MetricRow label="Current yield" value={`${r.currentYield.toFixed(2)}%`} />
-          <MetricRow label="Macaulay duration" value={`${r.macaulayDuration.toFixed(4)} years`} />
-          <MetricRow label="Modified duration" value={`${r.modifiedDuration.toFixed(4)} years`} />
-          <MetricRow label="Convexity" value={`${r.convexity.toFixed(4)} years²`} />
-        </Panel>
       </div>
     ),
   })
@@ -59,8 +54,8 @@ export default function BondsPage() {
       inputs={
         <div className="calc-form">
           <CalcSection index={1} title="Bond terms">
-            <Input label="Face value" prefix="$" grouped value={form.faceValue} onValueChange={(n) => set('faceValue', n)} error={errors.faceValue} />
-            <Input label="Bond price" prefix="$" grouped value={form.bondPrice} onValueChange={(n) => set('bondPrice', n)} error={errors.bondPrice} />
+            <Input label="Face value" prefix={currencySymbol()} grouped value={form.faceValue} onValueChange={(n) => set('faceValue', n)} error={errors.faceValue} />
+            <Input label="Bond price" prefix={currencySymbol()} grouped value={form.bondPrice} onValueChange={(n) => set('bondPrice', n)} error={errors.bondPrice} />
             <Input label="Coupon rate" suffix="%" type="number" value={form.couponRate} onChange={(e) => set('couponRate', +e.target.value)} error={errors.couponRate} />
             <Select
               label="Coupon frequency"

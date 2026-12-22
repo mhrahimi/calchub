@@ -1,24 +1,44 @@
-function erf(x: number): number {
-  const sign = x < 0 ? -1 : 1
-  const ax = Math.abs(x)
-  const a1 = 0.254829592
-  const a2 = -0.284496736
-  const a3 = 1.421413741
-  const a4 = -1.453152027
-  const a5 = 1.061405429
-  const p = 0.3275911
-  const t = 1 / (1 + p * ax)
-  const y =
-    1 -
-    (((((a5 * t + a4) * t + a3) * t + a2) * t + a1) * t * Math.exp(-ax * ax))
-  return sign * y
+/**
+ * Complementary error function, accurate to about 1e-15 relative error.
+ * Series for small arguments, continued fraction for the tail.
+ */
+function erfc(x: number): number {
+  if (Number.isNaN(x)) return NaN
+  if (x < 0) return 2 - erfc(-x)
+  if (x === 0) return 1
+  if (x > 27) return 0
+  if (x < 2.5) {
+    // erf(x) = 2/sqrt(pi) * exp(-x^2) * sum_{n>=0} 2^n x^(2n+1) / (2n+1)!!  (all terms positive)
+    let term = x
+    let sum = x
+    for (let n = 1; n < 200; n++) {
+      term *= (2 * x * x) / (2 * n + 1)
+      sum += term
+      if (term < sum * 1e-17) break
+    }
+    return 1 - (2 / Math.sqrt(Math.PI)) * Math.exp(-x * x) * sum
+  }
+  // erfc(x) = exp(-x^2)/sqrt(pi) * 1/(x + (1/2)/(x + 1/(x + (3/2)/(x + ...))))
+  let fraction = x
+  for (let k = 120; k >= 1; k--) fraction = x + (k / 2) / fraction
+  return Math.exp(-x * x) / (Math.sqrt(Math.PI) * fraction)
 }
 
+/** Standard normal CDF. Lower-tail values stay accurate far into the tail. */
 export function normalCDF(z: number): number {
-  return 0.5 * (1 + erf(z / Math.SQRT2))
+  return 0.5 * erfc(-z / Math.SQRT2)
 }
 
+/** Inverse normal CDF: rational approximation refined with one Halley step against the accurate CDF. */
 export function normalQuantile(p: number): number {
+  const x = normalQuantileApprox(p)
+  const e = normalCDF(x) - p
+  const u = e * Math.sqrt(2 * Math.PI) * Math.exp((x * x) / 2)
+  const refined = x - u / (1 + (x * u) / 2)
+  return Number.isFinite(refined) ? refined : x
+}
+
+function normalQuantileApprox(p: number): number {
   if (p <= 0 || p >= 1) throw new Error('Probability must be between 0 and 1')
   const a = [
     -3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2,
@@ -75,8 +95,8 @@ function logGamma(z: number): number {
 
 function betacf(a: number, b: number, x: number): number {
   // Modified Lentz continued fraction for the incomplete beta (Numerical Recipes).
-  const maxIter = 200
-  const eps = 3e-7
+  const maxIter = 1000
+  const eps = 1e-15
   const fpmin = 1e-30
   const qab = a + b
   const qap = a + 1
@@ -152,10 +172,11 @@ export function studentTQuantile(p: number, df: number): number {
   return (lo + hi) / 2
 }
 
+/** Tail probabilities use the lower tail of the symmetric CDF so tiny p-values do not cancel to zero. */
 export function twoSidedPValue(cdf: (stat: number) => number, stat: number): number {
-  return 2 * (1 - cdf(Math.abs(stat)))
+  return Math.min(1, 2 * cdf(-Math.abs(stat)))
 }
 
 export function oneSidedPValue(cdf: (stat: number) => number, stat: number, tail: 'lower' | 'upper'): number {
-  return tail === 'lower' ? cdf(stat) : 1 - cdf(stat)
+  return tail === 'lower' ? cdf(stat) : cdf(-stat)
 }

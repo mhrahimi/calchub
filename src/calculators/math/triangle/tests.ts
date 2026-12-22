@@ -34,4 +34,10 @@ describe('triangle', () => {
       CalculationError,
     )
   })
+
+  it('returns no triangle for SSA with an obtuse angle and a side that is not longer than the adjacent side', () => {
+    expect(calculateTriangle({ case: 'SSA', sideA: 10, sideB: 10, angleA: 100 }).solutions).toHaveLength(0)
+    expect(calculateTriangle({ case: 'SSA', sideA: 9.9, sideB: 10, angleA: 100 }).solutions).toHaveLength(0)
+    expect(calculateTriangle({ case: 'SSA', sideA: 12, sideB: 10, angleA: 100 }).solutions).toHaveLength(1)
+  })
 })

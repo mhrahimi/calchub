@@ -27,8 +27,8 @@ describe('Scenario comparison and chart presentation',()=>{
     const charts=withBaseline(current.charts!,baseline.charts!,'Seven percent')
     expect(charts[0].series[1].dashed).toBe(true)
     expect(charts[0].series[1].data.at(-1)?.y).toBe((baseline.rawResults as {endingBalance:number}).endingBalance)
-    expect(charts[1].stacked).toBe(false)
-    expect(charts[1].series[0].data.at(-1)?.y).toBeCloseTo((current.rawResults as {endingBalance:number}).endingBalance,2)
+    expect(charts[0].stacked).toBe(false)
+    expect(charts[0].series[0].data.at(-1)?.y).toBeCloseTo((current.rawResults as {endingBalance:number}).endingBalance,2)
   })
   it('blocks comparison across currency, unit, version, and mode changes',()=>{
     const a=payload(7),b=payload(8)

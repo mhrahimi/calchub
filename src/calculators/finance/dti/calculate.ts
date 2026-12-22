@@ -11,6 +11,7 @@ export function calculateDti(input: DtiInput): DtiResult {
     housingCost: input.housingCost,
     totalDebt: input.housingCost + input.debtPayments,
     withinGuideline: backEndDti <= input.guideline,
+    guideline: input.guideline,
     breakdown: [
       { label: 'Housing', amount: input.housingCost },
       { label: 'Other debt', amount: input.debtPayments },
@@ -33,9 +34,18 @@ export function explainDti(input: DtiInput, result: DtiResult): CalculationExpla
 export function buildDtiCharts(result: DtiResult): ChartData[] {
   return [{
     type: 'bar',
-    title: 'Debt components',
-    valueFormat: 'currency',
-    series: [{ name: 'Monthly', data: result.breakdown.map((b) => ({ x: b.label, y: b.amount })), color: '#163B8C' }],
+    title: 'Debt-to-income ratio vs lender guideline',
+    valueFormat: 'percent',
+    yLabel: 'Share of gross monthly income',
+    series: [{
+      name: 'Share of gross income',
+      data: [
+        { x: 'Front-end (housing)', y: result.frontEndDti },
+        { x: 'Back-end (all debt)', y: result.backEndDti },
+        { x: 'Lender guideline', y: result.guideline },
+      ],
+      color: '#163B8C',
+    }],
   }]
 }
 

@@ -20,7 +20,7 @@
 
 | Category | Examples | Count |
 |----------|----------|------:|
-| Financial | Mortgage, Loan, Amortization, Investment, Retirement | 10 |
+| Financial | Mortgage, Budget Planner, Loan, Amortization, Investment, Retirement | 11 |
 | Tax & Salary | Income Tax, Salary / Take-Home | 2 |
 | Investing | Black-Scholes, Bond YTM & Duration | 2 |
 | Corporate Finance | Cap Table, CRE Waterfall, DCF / LBO | 3 |

@@ -22,8 +22,33 @@ export interface ChartSeries {
   baseline?: boolean
 }
 
+export type SankeyRole = 'income' | 'tax' | 'saving' | 'need' | 'want' | 'pool' | 'shortfall' | 'leftover'
+
+export interface SankeyNode {
+  id: string
+  label: string
+  /** Fixed left-to-right column, starting at 0. */
+  column: number
+  role: SankeyRole
+  /** Detail nodes are dropped when the diagram is shown in compact form. */
+  detail?: boolean
+}
+
+export interface SankeyLink {
+  source: string
+  target: string
+  value: number
+}
+
+export interface SankeyData {
+  nodes: SankeyNode[]
+  links: SankeyLink[]
+}
+
 export interface ChartData {
-  type: 'line' | 'area' | 'bar' | 'pie'
+  type: 'line' | 'area' | 'bar' | 'pie' | 'sankey'
+  /** Flow diagram data. Used only when type is "sankey"; series is then empty. */
+  flows?: SankeyData
   title?: string
   series: ChartSeries[]
   xLabel?: string
@@ -76,6 +101,7 @@ export type LucideIconName =
   | 'Hash'
   | 'Calendar'
   | 'ArrowLeftRight'
+  | 'PieChart'
 
 export interface CalculatorMeta {
   id: string

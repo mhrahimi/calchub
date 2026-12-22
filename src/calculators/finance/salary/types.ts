@@ -26,7 +26,10 @@ export interface SalaryInput {
   country?: TaxCountry
   jurisdictionId?: string
   filingStatus?: FilingStatus
+  /** Benefit deductions (health premiums, HSA, FSA) that reduce income tax and, in the US, payroll tax. */
   pretaxDeductions?: number
+  /** Pre-tax retirement contributions (401(k), RRSP). Reduce income tax only; payroll taxes still apply. */
+  pretaxRetirement?: number
   taxYear?: number
 }
 
@@ -42,6 +45,7 @@ export interface SalaryResult {
   payrollTotal: number
   payrollLabels: { label: string; amount: number }[]
   pretaxDeductions: number
+  pretaxRetirement: number
   takeHomeRate: number
   taxableIncome: number
   regionalTaxableIncome: number

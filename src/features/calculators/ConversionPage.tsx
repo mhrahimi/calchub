@@ -9,6 +9,9 @@ import { validateConversion } from '@/calculators/general/conversion/validation'
 import type { ConversionInput } from '@/calculators/general/conversion/types'
 import { UNIT_CATEGORIES, getUnitsByDimension, type UnitDimension } from '@/units/registry'
 
+/** Up to 8 significant digits, grouped, without float noise or scientific notation for ordinary magnitudes. */
+const amount = (value: number) => new Intl.NumberFormat('en-US', { maximumSignificantDigits: 8 }).format(value).replace(/^-/, '−')
+
 const defaultCategory: UnitDimension = 'length'
 
 const defaultInput: ConversionInput = {
@@ -27,18 +30,22 @@ export default function ConversionPage() {
     explain: explainConversion,
     buildTable: buildConversionTable,
     live: true,
+    showTable: false,
     getShareText: (r) => `${r.inputValue} ${r.fromSymbol} = ${r.outputValue} ${r.toSymbol}`,
     renderResults: (r) => (
       <div className="calc-results">
         <HeroResult
           eyebrow="CONVERTED VALUE"
           title={`${r.fromSymbol} → ${r.toSymbol}`}
-          amount={`${r.outputValue.toFixed(6)} ${r.toSymbol}`}
+          amount={`${amount(r.outputValue)} ${r.toSymbol}`}
+          caption={<p className="calc-hero-caption">{amount(r.inputValue)} {r.fromSymbol} =</p>}
         />
-        <KeyMetrics items={[
-          { icon: <Ruler aria-hidden="true" />, label: 'From', value: `${r.inputValue} ${r.fromSymbol}` },
-          { icon: <ArrowLeftRight aria-hidden="true" />, label: 'To', value: `${r.outputValue.toFixed(6)} ${r.toSymbol}` },
-        ]} />
+        {r.inputValue !== 0 && Number.isFinite(r.outputValue / r.inputValue) && r.outputValue !== 0 && (
+          <KeyMetrics items={[
+            { icon: <Ruler aria-hidden="true" />, label: `1 ${r.fromSymbol}`, value: `${amount(r.outputValue / r.inputValue)} ${r.toSymbol}` },
+            { icon: <ArrowLeftRight aria-hidden="true" />, label: `1 ${r.toSymbol}`, value: `${amount(r.inputValue / r.outputValue)} ${r.fromSymbol}` },
+          ]} />
+        )}
       </div>
     ),
   })

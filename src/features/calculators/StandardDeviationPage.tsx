@@ -1,7 +1,6 @@
 import { Hash, Sigma } from 'lucide-react'
 import { CalculatorLayout } from '@/components/calculator/CalculatorLayout'
-import { CalcSection, HeroResult, KeyMetrics, Note, Panel } from '@/components/calculator/sections'
-import { MetricRow } from '@/components/ui/ResultBlock'
+import { CalcSection, HeroResult, KeyMetrics, Note } from '@/components/calculator/sections'
 import { useCalculatorPage } from './useCalculatorPage'
 import {
   calculateStandardDeviation,
@@ -13,6 +12,9 @@ import { validateStandardDeviation } from '@/calculators/math/standardDeviation/
 import type { StandardDeviationInput } from '@/calculators/math/standardDeviation/types'
 
 const defaultInput: StandardDeviationInput = { dataset: '2, 4, 4, 4, 5, 5, 7, 9' }
+
+/** Show up to 10 significant digits without binary-float noise such as 2.1380899352993947. */
+const tidy = (n: number) => String(Number(n.toPrecision(10)))
 
 export default function StandardDeviationPage() {
   const { form, setForm, errors, handleCalculate, layoutProps } = useCalculatorPage({
@@ -29,16 +31,12 @@ export default function StandardDeviationPage() {
     getShareText: (r) => `Population SD: ${r.populationSd.toFixed(4)}, Sample SD: ${(r.sampleSd == null || !Number.isFinite(r.sampleSd) ? "Not defined for one observation" : r.sampleSd.toFixed(4))}`,
     renderResults: (r) => (
       <div className="calc-results">
-        <HeroResult eyebrow="POPULATION SD" title="Population SD (σ)" amount={String(r.populationSd)} />
+        <HeroResult eyebrow="POPULATION SD" title="Population SD (σ)" amount={tidy(r.populationSd)} />
         <KeyMetrics items={[
-          { icon: <Sigma aria-hidden="true" />, label: 'Sample SD (s)', value: (r.sampleSd == null || !Number.isFinite(r.sampleSd) ? 'Not defined for one observation' : r.sampleSd.toFixed(4)) },
-          { icon: <Hash aria-hidden="true" />, label: 'Mean', value: String(r.mean) },
+          { icon: <Sigma aria-hidden="true" />, label: 'Sample SD (s)', value: (r.sampleSd == null || !Number.isFinite(r.sampleSd) ? 'Needs at least 2 values' : tidy(r.sampleSd)) },
+          { icon: <Hash aria-hidden="true" />, label: 'Mean', value: tidy(r.mean) },
+          { icon: <Hash aria-hidden="true" />, label: 'Count', value: String(r.count), note: `Range ${tidy(r.min)} to ${tidy(r.max)}` },
         ]} />
-        <Panel title="Dataset summary">
-          <MetricRow label="Mean" value={r.mean} />
-          <MetricRow label="Count" value={String(r.count)} />
-          <MetricRow label="Min / Max" value={`${r.min} / ${r.max}`} />
-        </Panel>
       </div>
     ),
   })

@@ -19,6 +19,7 @@ const InterestRatePage = lazy(() => import('@/features/calculators/InterestRateP
 const DtiPage = lazy(() => import('@/features/calculators/DtiPage'))
 const SavingsGoalPage = lazy(() => import('@/features/calculators/SavingsGoalPage'))
 const SalaryPage = lazy(() => import('@/features/calculators/SalaryPage'))
+const BudgetPage = lazy(() => import('@/features/calculators/BudgetPage'))
 const IncomeTaxPage = lazy(() => import('@/features/calculators/IncomeTaxPage'))
 const RetirementPage = lazy(() => import('@/features/calculators/RetirementPage'))
 const InflationPage = lazy(() => import('@/features/calculators/InflationPage'))
@@ -72,6 +73,7 @@ export function AppRoutes() {
           <Route path="calculators/dti" element={<DtiPage />} />
           <Route path="calculators/savings-goal" element={<SavingsGoalPage />} />
           <Route path="calculators/salary" element={<SalaryPage />} />
+          <Route path="calculators/budget" element={<BudgetPage />} />
           <Route path="calculators/income-tax" element={<IncomeTaxPage />} />
           <Route path="calculators/retirement" element={<RetirementPage />} />
           <Route path="calculators/inflation" element={<InflationPage />} />

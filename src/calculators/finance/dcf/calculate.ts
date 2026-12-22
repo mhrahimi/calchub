@@ -87,12 +87,28 @@ export function explainDcf(input: DcfInput, result: DcfResult): CalculationExpla
 }
 
 export function buildDcfCharts(result: DcfResult): ChartData[] {
-  return [{
-    type: 'bar',
-    title: 'Unlevered free cash flow',
-    valueFormat: 'currency',
-    series: [{ name: 'FCF', data: result.fcfByYear.map((r) => ({ x: `Y${r.year}`, y: r.fcf })), color: '#163B8C' }],
-  }]
+  return [
+    {
+      type: 'bar',
+      title: 'Unlevered free cash flow',
+      valueFormat: 'currency',
+      series: [{ name: 'FCF', data: result.fcfByYear.map((r) => ({ x: `Y${r.year}`, y: r.fcf })), color: '#163B8C' }],
+    },
+    ...(result.pvFcf > 0 && result.pvTerminalValue > 0
+      ? [{
+          type: 'pie' as const,
+          title: 'Enterprise value: forecast vs terminal',
+          valueFormat: 'currency' as const,
+          series: [{
+            name: 'Composition',
+            data: [
+              { x: 'PV of forecast cash flows', y: result.pvFcf },
+              { x: 'PV of terminal value', y: result.pvTerminalValue },
+            ],
+          }],
+        }]
+      : []),
+  ]
 }
 
 export function buildDcfTable(result: DcfResult): TableData {
@@ -117,18 +133,23 @@ export function buildDcfTable(result: DcfResult): TableData {
   }
 }
 
+/** Conventional two-way grid: discount rates down the side, terminal assumption across the top. */
 export function buildDcfSensitivityTable(result: DcfResult): TableData {
+  const exit = result.terminalMethod === 'exitMultiple'
+  const columnsKeys = [...new Set(result.sensitivity.map((s) => s.growth))].sort((a, b) => a - b)
+  const waccs = [...new Set(result.sensitivity.map((s) => s.wacc))].sort((a, b) => a - b)
   return {
-    title: result.terminalMethod === 'exitMultiple' ? 'WACC × exit multiple sensitivity (EV)' : 'WACC × terminal growth sensitivity (EV)',
+    title: exit ? 'Enterprise value: WACC vs exit multiple' : 'Enterprise value: WACC vs terminal growth',
     columns: [
-      { key: 'wacc', label: 'WACC (%)', align: 'right' },
-      { key: 'growth', label: result.terminalMethod === 'exitMultiple' ? 'Exit multiple (x)' : 'Growth (%)', align: 'right' },
-      { key: 'ev', label: 'EV', align: 'right', format: 'currency' },
+      { key: 'wacc', label: 'WACC (%)', align: 'left', format: 'text' },
+      ...columnsKeys.map((g, index) => ({ key: `c${index}`, label: exit ? `${g}x exit` : `${g}% growth`, align: 'right' as const, format: 'currency' as const })),
     ],
-    rows: result.sensitivity.map((s) => ({
-      wacc: s.wacc,
-      growth: s.growth,
-      ev: Math.round(s.ev),
+    rows: waccs.map((wacc) => ({
+      wacc: `${wacc}%`,
+      ...Object.fromEntries(columnsKeys.map((g, index) => {
+        const cell = result.sensitivity.find((s) => s.wacc === wacc && s.growth === g)
+        return [`c${index}`, cell ? Math.round(cell.ev) : '—']
+      })),
     })),
   }
 }

@@ -99,7 +99,8 @@ export function convertBase(
 ): BaseConversionResult {
   validateBaseString(value, fromBase)
   const trimmed = value.trim()
-  const sign = trimmed.startsWith('-') ? '-' : ''
+  const isZero = !/[^0.]/.test(trimmed.replace(/^[-+]/, ''))
+  const sign = trimmed.startsWith('-') && !isZero ? '-' : ''
   const unsigned = trimmed.replace(/^[-+]/, '')
   const [intStr, fracStr = ''] = unsigned.split('.')
 

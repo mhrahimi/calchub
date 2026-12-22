@@ -182,15 +182,10 @@ export function buildCompoundInterestCharts(result: CompoundInterestResult): Cha
     })
   }
   charts.push(
-    {
-      type: 'line',
-      title: 'Balance growth',
-      valueFormat: 'currency',
-      series: [{ name: 'Balance', data: result.schedule.map((s) => ({ x: s.period, y: s.balance })), color: '#163B8C' }],
-    },
+    // One stacked chart: the top edge is the balance, the bands show how much is capital and how much is interest.
     {
       type: 'area',
-      title: usedWithdrawals ? 'Net capital vs interest' : 'Contributions vs interest',
+      title: usedWithdrawals ? 'Net capital vs interest' : 'Balance growth: contributions vs interest',
       stacked: true,
       valueFormat: 'currency',
       series: [
@@ -211,7 +206,7 @@ export function buildCompoundInterestTable(result: CompoundInterestResult): Tabl
   return {
     title: 'Growth schedule',
     columns: [
-      { key: 'period', label: 'Year', align: 'right' },
+      { key: 'period', label: 'Year', align: 'right', precision: 2 },
       { key: 'balance', label: 'Balance', align: 'right', format: 'currency' },
       { key: 'contributions', label: usedWithdrawals ? 'Net capital' : 'Contributions', align: 'right', format: 'currency' },
       { key: 'interest', label: 'Interest', align: 'right', format: 'currency' },

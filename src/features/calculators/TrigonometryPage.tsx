@@ -16,6 +16,8 @@ import type { TrigonometryInput } from '@/calculators/math/trigonometry/types'
 
 const defaultInput: TrigonometryInput = { angleUnit: 'degrees', opposite: 3, adjacent: 4 }
 
+const angle = (value: number, unit: 'degrees' | 'radians') => (unit === 'degrees' ? `${Number(value.toFixed(4))}°` : `${Number(value.toFixed(6))} rad`)
+
 export default function TrigonometryPage() {
   const { form, set, errors, handleCalculate, layoutProps } = useCalculatorPage({
     calculatorId: 'trigonometry',
@@ -25,18 +27,19 @@ export default function TrigonometryPage() {
     explain: explainTrigonometry,
     buildTable: buildTrigonometryTable,
     live: true,
-    getShareText: (r) => `Hypotenuse: ${r.hypotenuse.toFixed(4)}, angle A: ${r.angleA.toFixed(2)}`,
+    showTable: false,
+    getShareText: (r) => `Angle A: ${angle(r.angleA, r.angleUnit)}, hypotenuse: ${r.hypotenuse.toFixed(4)}`,
     renderResults: (r) => (
       <div className="calc-results">
-        <HeroResult eyebrow="HYPOTENUSE" title="Hypotenuse" amount={r.hypotenuse.toFixed(4)} />
+        <HeroResult eyebrow="ANGLE A" title="Angle A" amount={angle(r.angleA, r.angleUnit)} />
         <KeyMetrics items={[
-          { icon: <TriangleIcon aria-hidden="true" />, label: 'Angle A', value: `${r.angleA.toFixed(2)} ${r.angleUnit}` },
-          { icon: <Ruler aria-hidden="true" />, label: 'Angle B', value: `${r.angleB.toFixed(2)} ${r.angleUnit}` },
+          { icon: <Ruler aria-hidden="true" />, label: 'Opposite', value: r.opposite.toFixed(4) },
+          { icon: <Ruler aria-hidden="true" />, label: 'Adjacent', value: r.adjacent.toFixed(4) },
+          { icon: <Ruler aria-hidden="true" />, label: 'Hypotenuse', value: r.hypotenuse.toFixed(4) },
+          { icon: <TriangleIcon aria-hidden="true" />, label: 'Angle B', value: angle(r.angleB, r.angleUnit) },
         ]} />
         <Panel title="Right triangle">
           <RightTriangleDiagram opposite={r.opposite} adjacent={r.adjacent} />
-          <MetricRow label="Angle A" value={`${r.angleA.toFixed(2)} ${r.angleUnit}`} />
-          <MetricRow label="Angle B" value={`${r.angleB.toFixed(2)} ${r.angleUnit}`} />
           <MetricRow label="sin(A)" value={r.sinA.toFixed(6)} />
           <MetricRow label="cos(A)" value={r.cosA.toFixed(6)} />
           <MetricRow label="tan(A)" value={r.tanA.toFixed(6)} />

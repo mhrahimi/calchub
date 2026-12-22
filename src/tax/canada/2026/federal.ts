@@ -5,6 +5,7 @@ export const canadaFederal2026: TaxJurisdictionConfig = {
   country: 'CA',
   year: 2026,
   name: 'Canada Federal',
+  basicPersonalCredit: { amount: 16452, minimumAmount: 14829, phaseOutStart: 181440, phaseOutEnd: 258482, creditRate: 0.14 },
   brackets: [
     { lower: 0, upper: 58523, rate: 0.14 },
     { lower: 58523, upper: 117045, rate: 0.205 },
@@ -15,7 +16,7 @@ export const canadaFederal2026: TaxJurisdictionConfig = {
   metadata: {
     source: 'CRA 2026 federal tax rates and brackets',
     notes: [
-      'Basic personal amount and non-refundable credits are not applied in this headline engine.',
+      'Only the basic personal amount credit is applied (income-tested above the fourth bracket). Other non-refundable credits are not modeled.',
     ],
   },
 }

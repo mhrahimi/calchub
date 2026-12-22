@@ -109,16 +109,16 @@ export function buildCapTableTable(result: CapTableResult): TableData {
     columns: [
       { key: 'name', label: 'Holder', align: 'left' },
       { key: 'shares', label: 'Shares', align: 'right' },
-      { key: 'preOwnership', label: 'Pre (%)', align: 'right' },
-      { key: 'postOwnership', label: 'Post (%)', align: 'right' },
-      { key: 'dilution', label: 'Dilution (pp)', align: 'right' },
+      { key: 'preOwnership', label: 'Before round (%)', align: 'right', precision: 2 },
+      { key: 'postOwnership', label: 'After round (%)', align: 'right', precision: 2 },
+      { key: 'change', label: 'Change (percentage points)', align: 'right', precision: 2 },
     ],
     rows: result.holders.map((h) => ({
       name: h.name,
       shares: h.shares,
       preOwnership: h.preOwnership,
       postOwnership: h.postOwnership,
-      dilution: h.dilution,
+      change: h.postOwnership - h.preOwnership,
     })),
   }
 }

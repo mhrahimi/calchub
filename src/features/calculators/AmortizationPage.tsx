@@ -1,9 +1,9 @@
-import { CalendarDays, Percent } from 'lucide-react'
+import { currencySymbol } from '@/utils/currency'
+import { CalendarDays, Percent, Wallet } from 'lucide-react'
 import { CalculatorLayout } from '@/components/calculator/CalculatorLayout'
-import { CalcSection, HeroResult, KeyMetrics, Note, Panel } from '@/components/calculator/sections'
+import { CalcSection, HeroResult, KeyMetrics, Note } from '@/components/calculator/sections'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
-import { MetricRow } from '@/components/ui/ResultBlock'
 import { useCalculatorPage } from './useCalculatorPage'
 import {
   calculateAmortization,
@@ -41,16 +41,10 @@ export default function AmortizationPage() {
         <HeroResult eyebrow="YOUR PAYMENT" eyebrowRight="per period" title="Periodic payment" amount={formatResultCurrency(r.payment)} />
         <KeyMetrics items={[
           { icon: <Percent aria-hidden="true" />, label: 'Total interest', value: formatResultCurrency(r.totalInterest) },
-          { icon: <CalendarDays aria-hidden="true" />, label: 'Payoff periods', value: String(r.payoffPeriod) },
+          { icon: <Wallet aria-hidden="true" />, label: 'Total payments', value: formatResultCurrency(r.totalPayments) },
+          { icon: <CalendarDays aria-hidden="true" />, label: 'Payments to payoff', value: String(r.payoffPeriod) },
+          ...(r.interestSaved !== undefined ? [{ icon: <Percent aria-hidden="true" />, label: 'Interest saved by extra payments', value: formatResultCurrency(r.interestSaved) }] : []),
         ]} />
-        <Panel title="Loan totals">
-          <MetricRow label="Total payments" value={formatResultCurrency(r.totalPayments)} />
-          <MetricRow label="Total interest" value={formatResultCurrency(r.totalInterest)} />
-          <MetricRow label="Payoff periods" value={String(r.payoffPeriod)} />
-          {r.interestSaved !== undefined && (
-            <MetricRow label="Interest saved" value={formatResultCurrency(r.interestSaved)} />
-          )}
-        </Panel>
       </div>
     ),
   })
@@ -62,7 +56,7 @@ export default function AmortizationPage() {
       inputs={
         <div className="calc-form">
           <CalcSection index={1} title="Loan">
-            <Input label="Principal" prefix="$" grouped value={form.principal} onValueChange={(n) => set('principal', n)} error={errors.principal} />
+            <Input label="Principal" prefix={currencySymbol()} grouped value={form.principal} onValueChange={(n) => set('principal', n)} error={errors.principal} />
             <Input label="Interest rate" suffix="%" type="number" inputMode="decimal" value={form.interestRate} onChange={(e) => set('interestRate', +e.target.value)} error={errors.interestRate} />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input label="Term" type="number" inputMode="numeric" value={form.term} onChange={(e) => set('term', +e.target.value)} error={errors.term} />
@@ -71,7 +65,7 @@ export default function AmortizationPage() {
             <Select label="Payment frequency" value={form.paymentFrequency} onChange={(v) => set('paymentFrequency', v)} options={[{ value: 'monthly', label: 'Monthly' }, { value: 'bi-weekly', label: 'Bi-weekly' }, { value: 'weekly', label: 'Weekly' }]} />
           </CalcSection>
           <CalcSection index={2} title="Extra payments">
-            <Input label="Extra payment (optional)" prefix="$" grouped value={form.extraPayment ?? 0} onValueChange={(n) => set('extraPayment', n)} />
+            <Input label="Extra payment (optional)" prefix={currencySymbol()} grouped value={form.extraPayment ?? 0} onValueChange={(n) => set('extraPayment', n)} />
             <Note>Your estimate updates automatically as you edit.</Note>
           </CalcSection>
         </div>

@@ -14,6 +14,8 @@ import { saveCalculation } from '@/persistence/saved'
 import { consumePendingRestore } from '@/persistence/restore'
 import { downloadCsv } from '@/utils/csv'
 import { formatCurrency } from '@/utils/currency'
+
+const NON_MONETARY_CALCULATORS = new Set(['number-base', 'fractions-percentage', 'standard-deviation', 'random-number', 'triangle', 'trigonometry', 'p-value', 'gcf-lcm', 'date', 'conversion'])
 import { buildLiveExportPayload } from '@/exports/buildPayload'
 import { downloadPdf } from '@/exports/pdf'
 import type { CalculationExplanation, ChartData, TableData } from '@/calculators/types'
@@ -41,6 +43,8 @@ interface UseCalculatorPageOptions<TInput extends object, TResult> {
   autoCalculateDelay?: number
   /** The page places charts and tables inside its own results, so the layout should not repeat them. */
   ownsCharts?: boolean
+  /** Set to false when the results already show everything in the table; CSV and PDF exports still include it. */
+  showTable?: boolean
   /** External form state when page manages multiple forms */
   externalForm?: TInput
   externalSetForm?: Dispatch<SetStateAction<TInput>>
@@ -63,6 +67,7 @@ export function useCalculatorPage<TInput extends object, TResult>({
   live = false,
   autoCalculateDelay = 250,
   ownsCharts = false,
+  showTable = true,
   externalForm,
   externalSetForm,
 }: UseCalculatorPageOptions<TInput, TResult>) {
@@ -82,6 +87,8 @@ export function useCalculatorPage<TInput extends object, TResult>({
   const [comparisonOpen,setComparisonOpen] = useState(false)
   const [baseline,setBaseline] = useState<ComparisonSnapshot|null>(null)
   const restoredRef = useRef(false)
+  /** The first automatic estimate on a page is an initial display, not a user action, so it stays out of history. */
+  const hasEstimateRef = useRef(false)
   const historyTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pendingHistory = useRef<(() => void) | null>(null)
   // A new edit replaces the pending history entry; leaving the page keeps the last valid estimate.
@@ -126,6 +133,7 @@ export function useCalculatorPage<TInput extends object, TResult>({
         setErrors({calculation: error instanceof Error ? error.message : 'Calculation failed'})
         return
       }
+      hasEstimateRef.current = true
       setResult(computed)
       setForm(current => inputsDiffer(current, normalized) ? structuredClone(normalized) : current)
       setInput(normalized)
@@ -190,11 +198,13 @@ export function useCalculatorPage<TInput extends object, TResult>({
   const savedMetadata = result && (result as {metadata?:ResultMetadata}).metadata
   const provenance = savedMetadata?.provenance
   const money = (value:number) => snapshotCurrency(value,provenance)
+  /** On-screen amounts use the compact symbol (e.g. $1,234.00); copied/shared text keeps the explicit currency code. */
+  const screenMoney = (value:number) => snapshotCurrency(value,provenance,'symbol')
   const explanation = result && input ? savedMetadata?.explanation ?? snapshotExplanation(explain(input,result),provenance ?? legacyProvenance('legacy')) : null
   const dirty = !!input && inputsDiffer(form,input)
   useEffect(() => {
     if (!autoCalculate || (input && !inputsDiffer(form, input))) return
-    const timer = window.setTimeout(() => handleCalculate(form, { deferHistory: true, focusErrors: false }), autoCalculateDelay)
+    const timer = window.setTimeout(() => handleCalculate(form, hasEstimateRef.current ? { deferHistory: true, focusErrors: false } : { skipHistory: true, focusErrors: false }), autoCalculateDelay)
     return () => window.clearTimeout(timer)
   }, [autoCalculate, autoCalculateDelay, form, input, handleCalculate])
 
@@ -302,17 +312,21 @@ ${provenance?.calculatedAt ? `Calculated ${provenance.calculatedAt}` : ''}`
     calculationError: errors.calculation,
     inputsChanged: dirty,
     provenance,
+    showCurrency: !NON_MONETARY_CALCULATORS.has(calculatorId),
     saveOpen,
     savedNotice,
     onSaveCancel: () => setSaveOpen(false),
     onSaveConfirm: handleSave,
     resultAnnouncement: result ? `${summaryText}${dirty ? (autoCalculate ? '. Updating estimate.' : '. Inputs changed; recalculate.') : ''}` : '',
     results: result && input ? createElement('div', {},
-      ...(['income-tax','retirement','cre-waterfall','lbo'].includes(calculatorId) ? (explanation?.assumptions??[]).map((w,i)=>createElement('p',{key:`assumption-${i}`,className:'text-sm'},w)) : []),
-      renderResults(result,input,money)) : null,
+      renderResults(result,input,screenMoney),
+      // Model assumptions follow the answer in a disclosure so they never push it down the page.
+      ...(['retirement','cre-waterfall','lbo'].includes(calculatorId) && explanation?.assumptions?.length ? [createElement('details',{key:'assumptions',className:'mt-4 text-sm text-text-secondary'},
+        createElement('summary',{className:'cursor-pointer font-medium text-primary'},`Assumptions and limits (${explanation.assumptions.length})`),
+        createElement('ul',{className:'mt-2 list-disc space-y-1.5 pl-5'},...explanation.assumptions.map((w,i)=>createElement('li',{key:i},w))))] : [])) : null,
     explanation,
     charts: ownsCharts ? undefined : comparedCharts,
-    table: ownsCharts || !result || !buildTable ? null : buildTable(result),
+    table: ownsCharts || !showTable || !result || !buildTable ? null : buildTable(result),
     onExportCsv: buildTable ? handleExportCsv : undefined,
     onExportPdf: handleExportPdf,
     onSave: () => setSaveOpen(true),

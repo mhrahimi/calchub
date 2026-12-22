@@ -16,6 +16,17 @@ export function formatCurrency(
   }).format(value)
 }
 
+/** Narrow symbol for the active (or given) currency, e.g. "$", "€", "£". Use for input prefixes and axis labels. */
+export function currencySymbol(currency?: string, locale?: string): string {
+  const settings = getSettings()
+  const parts = new Intl.NumberFormat(locale ?? settings.numberFormat, {
+    style: 'currency',
+    currency: currency ?? settings.currency,
+    currencyDisplay: 'narrowSymbol',
+  }).formatToParts(0)
+  return parts.find((part) => part.type === 'currency')?.value ?? '$'
+}
+
 export function formatPercent(value: number, decimals = 2): string {
   return `${(value * 100).toFixed(decimals)}%`
 }

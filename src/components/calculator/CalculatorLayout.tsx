@@ -49,11 +49,25 @@ interface CalculatorLayoutProps {
   calculationError?: string
   inputsChanged?: boolean
   provenance?: CalculationProvenance
+  /** False for calculators that have no monetary values (hides the currency suffix). */
+  showCurrency?: boolean
   resultAnnouncement?: string
   saveOpen?: boolean
   savedNotice?: string
   onSaveCancel?: () => void
   onSaveConfirm?: (name:string) => Promise<void>
+}
+
+/** Keeps the headline caveat visible and folds long note lists away so the answer stays near the top. */
+function ResultNotes({ warnings }: { warnings: string[] }) {
+  const [first, ...rest] = warnings
+  return <div className="space-y-2 text-sm text-amber-900">
+    <p>{first}</p>
+    {rest.length > 0 && <details>
+      <summary className="cursor-pointer font-medium underline underline-offset-4">{rest.length === 1 ? '1 more note' : `${rest.length} more notes`}</summary>
+      <ul className="mt-2 space-y-1.5 list-disc pl-5">{rest.map((warning, index) => <li key={index}>{warning}</li>)}</ul>
+    </details>}
+  </div>
 }
 
 export function CalculatorLayout({
@@ -75,7 +89,7 @@ export function CalculatorLayout({
   pdfLoading,
   copyNotice,
   onCalculate,
-  calculationError, inputsChanged, provenance, resultAnnouncement, saveOpen, savedNotice, onSaveCancel, onSaveConfirm,
+  calculationError, inputsChanged, provenance, showCurrency = true, resultAnnouncement, saveOpen, savedNotice, onSaveCancel, onSaveConfirm,
 }: CalculatorLayoutProps) {
   const currencyDisplay = useContext(CurrencyDisplayContext)
   const displayText = (value: string) => snapshotText(value, provenance, currencyDisplay)
@@ -117,12 +131,12 @@ export function CalculatorLayout({
         <section className="min-w-0 space-y-6" aria-label="Calculation results" aria-busy={autoCalculate && inputsChanged}>
           <p role="status" className="sr-only">{resultAnnouncement}</p>
           {inputsChanged && !autoCalculate && <p role="status" className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">Inputs changed — recalculate. The results below belong to the previous input snapshot. Save, compare, copy, and export become available after recalculation.{resultPresentation === 'inline' && <button type="button" className="block mt-2 min-h-11 font-semibold underline underline-offset-4" onClick={onCalculate}>Update estimate</button>}</p>}
-          {!autoCalculate && provenance && results && <p className="text-xs text-text-secondary">Calculated {provenance.calculatedAt ? new Date(provenance.calculatedAt).toLocaleString(provenance.locale ?? 'en-US') : 'at an unrecorded time'} · {provenance.currency ?? 'Currency not recorded'}</p>}
+          {!autoCalculate && provenance && results && <p className="text-xs text-text-secondary">Calculated {provenance.calculatedAt ? new Date(provenance.calculatedAt).toLocaleString(provenance.locale ?? 'en-US') : 'at an unrecorded time'}{showCurrency ? ` · ${provenance.currency ?? 'Currency not recorded'}` : ''}</p>}
           {calculationError && <p role="alert" className="text-red-700">{calculationError}</p>}
           {results ? (
             <>
               <ResultSummary fields={resultPresentation === 'inline' ? [] : resultFields??[]} disabled={inputsChanged} loading={pdfLoading} comparing={comparisonOpen} onSave={onSave} onCompare={onCompare??(()=>{})} onCopy={shareActions?.onCopySummary} onPdf={onExportPdf} onCsv={onExportCsv} onShare={shareActions?.canShareNative?shareActions.onNativeShare:undefined} notice={copyNotice?'Copied to clipboard.':savedNotice} />
-              {resultWarnings?.map((warning,index)=><p key={index} className="text-sm text-amber-900">{warning}</p>)}
+              {resultWarnings&&resultWarnings.length>0&&<ResultNotes warnings={resultWarnings}/>}
               {comparisonOpen&&currentPayload&&onBaseline&&<ComparisonPanel current={currentPayload} baseline={baseline??null} onBaseline={onBaseline} refreshKey={savedNotice} disabled={inputsChanged} autoCalculate={autoCalculate}/>}
               {resultPresentation === 'inline' ? (
                 <SnapshotFormatContext.Provider value={provenance}>{results}</SnapshotFormatContext.Provider>

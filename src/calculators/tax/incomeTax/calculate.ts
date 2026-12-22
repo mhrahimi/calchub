@@ -18,10 +18,10 @@ export function calculateIncomeTax(input: IncomeTaxInput): IncomeTaxResult {
     regional,
   })
 
-  const excluded = ['Payroll contributions and local taxes', 'Itemized deductions, personal credits, benefits, capital gains and special income treatment', ...(input.country === 'CA' ? ['Basic personal and employment credits', ...(input.jurisdictionId === 'ontario' ? ['Ontario health premium and provincial surtax'] : []), ...(input.jurisdictionId === 'quebec' ? ['Quebec federal abatement'] : [])] : ['Unconfigured state deductions and exemptions', 'Filing-status-specific state brackets where only a generic schedule is configured'])]
+  const excluded = ['Payroll contributions and local taxes', 'Itemized deductions, personal credits, benefits, capital gains and special income treatment', ...(input.country === 'CA' ? ['Employment, age, tuition and other non-refundable credits', ...(input.jurisdictionId === 'ontario' ? ['Ontario health premium and provincial surtax'] : [])] : ['Unconfigured state deductions and exemptions', 'Filing-status-specific state brackets where only a generic schedule is configured'])]
   const coverage = { status: 'approximate' as const, taxYear: input.taxYear, jurisdiction: `${input.country}/${regional.name}`, sourceDate: null,
     sources: [federal.metadata?.source, regional.metadata?.source].filter((s): s is string => !!s),
-    included: ['Configured federal and regional brackets / flat rates', 'Configured surtaxes and standard deductions; entered pretax deductions'], excluded }
+    included: ['Configured federal and regional brackets / flat rates', 'Configured surtaxes and standard deductions; entered pretax deductions', ...(input.country === 'CA' ? ['Basic personal amount credits' + (input.jurisdictionId === 'quebec' ? ' and the federal Quebec abatement' : '')] : [])], excluded }
   const notes: string[] = [
     'Rough headline estimate. Source dates are incomplete for the configured jurisdictions; some 2026 values remain provisional.',
     `Coverage: ${coverage.jurisdiction}; included: ${coverage.included.join('; ')}.`,
@@ -71,42 +71,47 @@ export function explainIncomeTax(input: IncomeTaxInput, result: IncomeTaxResult)
 }
 
 export function buildIncomeTaxCharts(result: IncomeTaxResult): ChartData[] {
+  const slices = [
+    { x: 'Federal tax', y: result.federalTax },
+    { x: 'State / provincial tax', y: result.regionalTax },
+    { x: 'After-tax income', y: result.afterTaxIncome },
+  ].filter((s) => s.y > 0)
+  const percent = (rate: number) => `${Number((rate * 100).toFixed(2))}%`
+  const brackets = result.federalBreakdown.filter((b) => b.taxableInBracket > 0)
   return [
     {
-      type: 'bar',
-      title: 'Federal vs regional tax',
+      type: 'pie',
+      title: 'Where your income goes',
       valueFormat: 'currency',
-      series: [
-        {
-          name: 'Tax',
-          data: [
-            { x: 'Federal', y: result.federalTax },
-            { x: 'Regional', y: result.regionalTax },
-          ],
-          color: '#163B8C',
-        },
-      ],
+      series: [{ name: 'Composition', data: slices }],
     },
-    {
-      type: 'bar',
-      title: 'Tax vs after-tax income',
-      valueFormat: 'currency',
-      series: [
-        {
-          name: 'Amount',
-          data: [
-            { x: 'Total tax', y: result.totalTax },
-            { x: 'After-tax', y: result.afterTaxIncome },
-          ],
-          color: '#4A7FD4',
-        },
-      ],
-    },
+    ...(brackets.length > 1
+      ? [
+          {
+            type: 'bar' as const,
+            title: 'Federal taxable income by bracket',
+            xLabel: 'Federal bracket rate',
+            valueFormat: 'currency' as const,
+            series: [
+              {
+                name: 'Taxable income in bracket',
+                data: brackets.map((b) => ({ x: percent(b.rate), y: b.taxableInBracket })),
+                color: '#4A7FD4',
+              },
+              {
+                name: 'Tax in bracket',
+                data: brackets.map((b) => ({ x: percent(b.rate), y: b.taxInBracket })),
+                color: '#163B8C',
+              },
+            ],
+          },
+        ]
+      : []),
   ]
 }
 
 export function buildIncomeTaxTable(result: IncomeTaxResult): TableData {
-  const rows = result.federalBreakdown.map((b) => ({
+  const rows: Array<Record<string, string | number>> = result.federalBreakdown.map((b) => ({
     layer: 'Federal',
     lower: b.lower,
     upper: b.upper === Infinity ? '∞' : b.upper,
@@ -114,6 +119,9 @@ export function buildIncomeTaxTable(result: IncomeTaxResult): TableData {
     taxable: b.taxableInBracket,
     tax: b.taxInBracket,
   }))
+  const creditRow = (layer: string, label: string, amount: number) => ({ layer, lower: label, upper: '', rate: '', taxable: '', tax: -amount })
+  if (result.federalCredit > 0) rows.push(creditRow('Federal', 'Basic personal amount credit', result.federalCredit))
+  if (result.federalAbatement > 0) rows.push(creditRow('Federal', 'Quebec abatement (16.5%)', result.federalAbatement))
   for (const b of result.regionalBreakdown) {
     rows.push({
       layer: 'Regional',
@@ -124,6 +132,7 @@ export function buildIncomeTaxTable(result: IncomeTaxResult): TableData {
       tax: b.taxInBracket,
     })
   }
+  if (result.regionalCredit > 0) rows.push(creditRow('Regional', 'Basic personal amount credit', result.regionalCredit))
   return {
     title: 'Marginal bracket table',
     columns: [

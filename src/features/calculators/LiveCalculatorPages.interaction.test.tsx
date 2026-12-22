@@ -7,6 +7,7 @@ import LoanPage from './LoanPage'
 import CompoundInterestPage from './CompoundInterestPage'
 import IncomeTaxPage from './IncomeTaxPage'
 import TrianglePage from './TrianglePage'
+import DcfLboPage from './DcfLboPage'
 
 vi.mock('@/app/providers', () => ({ useApp: () => ({ settings: DEFAULT_SETTINGS, favorites: [], toggleFavorite: () => false }) }))
 vi.mock('@/persistence/history', () => ({ saveHistoryRecord: vi.fn().mockResolvedValue(null) }))
@@ -73,5 +74,15 @@ describe('live calculator pages', () => {
     await settle(delay ?? 300)
     expect(hero()).not.toBe(initial)
     expect(hero().length).toBeGreaterThan(0)
+  })
+})
+
+describe('initial estimates', () => {
+  it('does not add history entries just for opening a page that calculates on load', async () => {
+    const { saveHistoryRecord } = await import('@/persistence/history')
+    await act(async () => { root.render(<DcfLboPage />) })
+    await settle(2500)
+    expect(container.querySelector('.calc-hero-amount')?.textContent?.length).toBeGreaterThan(0)
+    expect(saveHistoryRecord).not.toHaveBeenCalled()
   })
 })

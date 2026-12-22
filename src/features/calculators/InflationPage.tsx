@@ -1,10 +1,10 @@
+import { currencySymbol } from '@/utils/currency'
 import { Percent, Wallet } from 'lucide-react'
 import { CalculatorLayout } from '@/components/calculator/CalculatorLayout'
-import { CalcSection, HeroResult, KeyMetrics, Note, Panel } from '@/components/calculator/sections'
+import { CalcSection, HeroResult, KeyMetrics, Note } from '@/components/calculator/sections'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
-import { MetricRow } from '@/components/ui/ResultBlock'
 import { useCalculatorPage } from './useCalculatorPage'
 import {
   calculateInflation,
@@ -48,27 +48,17 @@ export default function InflationPage() {
           <>
             <HeroResult eyebrow="PURCHASING POWER" title="Equivalent amount" amount={formatResultCurrency(r.primaryAmount)} caption={<p className="calc-hero-caption">Historical purchasing power (US CPI-U).</p>} />
             <KeyMetrics items={[
-              { icon: <Percent aria-hidden="true" />, label: 'Percent change', value: `${r.percentChange.toFixed(2)}%` },
-              { icon: <Wallet aria-hidden="true" />, label: 'Purchasing power reduction', value: `${(r.purchasingPowerReduction ?? 0).toFixed(2)}%` },
+              { icon: <Percent aria-hidden="true" />, label: 'Price change', value: `${r.percentChange.toFixed(2)}%`, note: `CPI-U ${r.baseCpi} → ${r.targetCpi}` },
+              { icon: <Wallet aria-hidden="true" />, label: 'Purchasing power change', value: `${(r.purchasingPowerReduction ?? 0) > 0 ? '−' : (r.purchasingPowerReduction ?? 0) < 0 ? '+' : ''}${Math.abs(r.purchasingPowerReduction ?? 0).toFixed(2)}%` },
             ]} />
-            <Panel title="CPI used">
-              <MetricRow label="Percent change" value={`${r.percentChange.toFixed(2)}%`} />
-              <MetricRow label="Purchasing power reduction" value={`${(r.purchasingPowerReduction ?? 0).toFixed(2)}%`} />
-              <MetricRow label="Base CPI" value={String(r.baseCpi)} />
-              <MetricRow label="Target CPI" value={String(r.targetCpi)} />
-            </Panel>
           </>
         ) : (
           <>
             <HeroResult eyebrow="PROJECTION" title="Future equivalent cost" amount={formatResultCurrency(r.futurePrice ?? 0)} caption={<p className="calc-hero-caption">Assumed inflation projection, not a forecast.</p>} />
             <KeyMetrics items={[
               { icon: <Wallet aria-hidden="true" />, label: 'Purchasing power of original amount', value: formatResultCurrency(r.realValue ?? 0) },
-              { icon: <Percent aria-hidden="true" />, label: 'Percent change', value: `${r.percentChange.toFixed(2)}%` },
+              { icon: <Percent aria-hidden="true" />, label: 'Price change', value: `${r.percentChange.toFixed(2)}%` },
             ]} />
-            <Panel title="Projection details">
-              <MetricRow label="Purchasing power of original amount" value={formatResultCurrency(r.realValue ?? 0)} />
-              <MetricRow label="Percent change" value={`${r.percentChange.toFixed(2)}%`} />
-            </Panel>
           </>
         )}
       </div>
@@ -92,7 +82,7 @@ export default function InflationPage() {
               value={form.mode}
               onChange={(v) => set('mode', v)}
             />
-            <Input label="Amount" prefix="$" grouped value={form.amount} onValueChange={(n) => set('amount', n)} error={errors.amount} />
+            <Input label="Amount" prefix={currencySymbol()} grouped value={form.amount} onValueChange={(n) => set('amount', n)} error={errors.amount} />
             {form.mode === 'historical' ? (
               <>
                 <Select label="Base year" value={String(form.baseYear ?? years[0])} onChange={(v) => set('baseYear', +v)} options={yearOptions} error={errors.baseYear} />

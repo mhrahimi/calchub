@@ -116,4 +116,29 @@ describe('progressive tax engine', () => {
     })
     expect(r.marginalRate).toBeCloseTo(0.205 + 0.0915, 6)
   })
+
+  it('applies the Canadian basic personal amount credit and phases it out at high incomes', () => {
+    const ontario = getTaxConfig('CA', 'ontario')
+    const mid = computeCombinedTax({ grossIncome: 60000, filingStatus: 'single', useStandardDeduction: false, federal: ontario.federal, regional: ontario.regional })
+    // Federal: 58,523 x 14% + 1,477 x 20.5% = 8,496.01, less 16,452 x 14% = 2,303.28.
+    expect(mid.federalTax).toBeCloseTo(6192.73, 2)
+    expect(mid.federalCredit).toBeCloseTo(2303.28, 2)
+    // Ontario: 53,891 x 5.05% + 6,109 x 9.15% = 3,280.47, less 12,989 x 5.05% = 655.94.
+    expect(mid.regionalTax).toBeCloseTo(2624.53, 2)
+
+    const low = computeCombinedTax({ grossIncome: 12000, filingStatus: 'single', useStandardDeduction: false, federal: ontario.federal, regional: ontario.regional })
+    expect(low.totalTax).toBe(0)
+    expect(low.marginalRate).toBe(0)
+
+    const top = computeCombinedTax({ grossIncome: 300000, filingStatus: 'single', useStandardDeduction: false, federal: ontario.federal, regional: ontario.regional })
+    expect(top.federalCredit).toBeCloseTo(14829 * 0.14, 2)
+  })
+
+  it('removes 16.5% of basic federal tax for Quebec residents', () => {
+    const quebec = getTaxConfig('CA', 'quebec')
+    const r = computeCombinedTax({ grossIncome: 80000, filingStatus: 'single', useStandardDeduction: false, federal: quebec.federal, regional: quebec.regional })
+    const basicFederal = 58523 * 0.14 + (80000 - 58523) * 0.205 - 16452 * 0.14
+    expect(r.federalAbatement).toBeCloseTo(basicFederal * 0.165, 2)
+    expect(r.federalTax).toBeCloseTo(basicFederal * (1 - 0.165), 2)
+  })
 })

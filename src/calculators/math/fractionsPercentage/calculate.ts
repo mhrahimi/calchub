@@ -1,3 +1,4 @@
+import Decimal from 'decimal.js'
 import { Fraction } from '@/utils/fractions'
 import type { FractionsPercentageInput, FractionsPercentageResult } from './types'
 import type { CalculationExplanation, TableData } from '@/calculators/types'
@@ -30,35 +31,38 @@ export function calculateFractionsPercentage(input: FractionsPercentageInput): F
   }
 
   const mode = input.percentageMode ?? 'percentOf'
+  // Decimal arithmetic avoids binary artifacts such as 15% of 0.2 = 0.030000000000000002.
+  const clean = (value: Decimal) => value.toDecimalPlaces(10).toFixed()
   if (mode === 'percentOf') {
-    const value = (input.percentValue! / 100) * input.baseValue!
+    const value = new Decimal(input.percentValue!).times(input.baseValue!).div(100)
+    const text = clean(value)
     return {
       mode: 'percentage',
-      primary: String(value),
-      improper: String(value),
-      mixed: String(value),
-      decimal: value,
+      primary: text,
+      improper: text,
+      mixed: text,
+      decimal: Number(text),
       percentageLabel: `${input.percentValue}% of ${input.baseValue}`,
     }
   }
   if (mode === 'whatPercent') {
-    const pct = (100 * input.percentValue!) / input.baseValue!
+    const text = clean(new Decimal(input.percentValue!).times(100).div(input.baseValue!))
     return {
       mode: 'percentage',
-      primary: `${pct}%`,
-      improper: `${pct}%`,
-      mixed: `${pct}%`,
-      decimal: pct,
+      primary: `${text}%`,
+      improper: `${text}%`,
+      mixed: `${text}%`,
+      decimal: Number(text),
       percentageLabel: `${input.percentValue} is what % of ${input.baseValue}`,
     }
   }
-  const pct = (100 * (input.newValue! - input.oldValue!)) / Math.abs(input.oldValue!)
+  const text = clean(new Decimal(input.newValue!).minus(input.oldValue!).times(100).div(new Decimal(input.oldValue!).abs()))
   return {
     mode: 'percentage',
-    primary: `${pct}%`,
-    improper: `${pct}%`,
-    mixed: `${pct}%`,
-    decimal: pct,
+    primary: `${text}%`,
+    improper: `${text}%`,
+    mixed: `${text}%`,
+    decimal: Number(text),
     percentageLabel: `Change from ${input.oldValue} to ${input.newValue}`,
   }
 }

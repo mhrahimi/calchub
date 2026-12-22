@@ -92,7 +92,8 @@ export function checkIncomeContribution(input: RetirementInput): { errors: Recor
       country,
       jurisdictionId: input.jurisdictionId,
       filingStatus: input.filingStatus && FILING_STATUSES.has(input.filingStatus) ? input.filingStatus : 'single',
-      pretaxDeductions: pretax,
+      pretaxDeductions: round2(otherPretax),
+      pretaxRetirement: pretaxInvestment ? employee : 0,
       taxYear: input.taxYear ?? 2026,
     })
   } catch (error) {

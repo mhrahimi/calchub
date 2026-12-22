@@ -178,7 +178,7 @@ export function CalculationRecordList({
           >
             <div className="flex-1 min-w-0">
               <p className="font-semibold text-text-primary truncate">{title}</p>
-              <p className="text-sm text-text-secondary truncate">{subtitle}</p>
+              {subtitle !== title && <p className="text-sm text-text-secondary truncate">{subtitle}</p>}
               <p className="text-xs text-text-muted mt-1">{formatDate(record.updatedAt)}</p>
               {pdfLoadingId === record.id && (
                 <p className="text-xs text-text-muted mt-1 animate-pulse">Generating PDF…</p>

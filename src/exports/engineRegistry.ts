@@ -42,6 +42,7 @@ import {
   buildSavingsGoalTable,
 } from '@/calculators/finance/savingsGoal/calculate'
 import { explainSalary, buildSalaryCharts, buildSalaryTable } from '@/calculators/finance/salary/calculate'
+import { explainBudget, buildBudgetCharts, buildBudgetTable } from '@/calculators/finance/budget/calculate'
 import {
   explainIncomeTax,
   buildIncomeTaxCharts,
@@ -148,6 +149,11 @@ const REGISTRY: Record<string, EngineExportFns> = {
     explain: explainSalary as EngineExportFns['explain'],
     buildTable: buildSalaryTable as EngineExportFns['buildTable'],
     buildCharts: buildSalaryCharts as EngineExportFns['buildCharts'],
+  },
+  budget: {
+    explain: explainBudget as EngineExportFns['explain'],
+    buildTable: buildBudgetTable as EngineExportFns['buildTable'],
+    buildCharts: buildBudgetCharts as EngineExportFns['buildCharts'],
   },
   'income-tax': {
     explain: explainIncomeTax as EngineExportFns['explain'],

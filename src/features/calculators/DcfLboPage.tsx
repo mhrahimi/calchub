@@ -1,3 +1,4 @@
+import { currencySymbol } from '@/utils/currency'
 import { useState, useEffect } from 'react'
 import { CalculatorLayout } from '@/components/calculator/CalculatorLayout'
 import { CalcSection, HeroResult, KeyMetrics, Note, Panel } from '@/components/calculator/sections'
@@ -42,7 +43,7 @@ const defaultDcf: DcfInput = {
   terminalGrowth: 2,
   terminalMethod: 'gordon',
   exitMultiple: 8,
-  netDebt: 200_000_000,
+  netDebt: 40_000_000,
   cash: 50_000_000,
 }
 
@@ -84,15 +85,12 @@ export default function DcfLboPage({ fixedMode }: { fixedMode?: 'dcf' | 'lbo' })
     getShareText: (r, _input, formatResultCurrency) => `EV: ${formatResultCurrency(r.enterpriseValue)}, Equity: ${formatResultCurrency(r.equityValue)}`,
     renderResults: (r, _input, formatResultCurrency) => (
       <div className="calc-results">
-        <HeroResult eyebrow="ENTERPRISE VALUE" title="Enterprise value" amount={formatResultCurrency(r.enterpriseValue)} caption={<p className="calc-hero-caption">Equity value {formatResultCurrency(r.equityValue)}.</p>} />
+        <HeroResult eyebrow="ENTERPRISE VALUE" title="Enterprise value" amount={formatResultCurrency(r.enterpriseValue)} />
         <KeyMetrics items={[
-          { label: 'Equity value', value: formatResultCurrency(r.equityValue) },
-          { label: 'Terminal value', value: formatResultCurrency(r.terminalValue) },
+          { label: 'Equity value', value: formatResultCurrency(r.equityValue), note: 'Enterprise value less net debt' },
+          { label: 'PV of forecast cash flows', value: formatResultCurrency(r.pvFcf) },
+          { label: 'PV of terminal value', value: formatResultCurrency(r.pvTerminalValue), note: r.enterpriseValue !== 0 ? `${((r.pvTerminalValue / r.enterpriseValue) * 100).toFixed(0)}% of enterprise value` : undefined },
         ]} />
-        <Panel title="Value build-up">
-          <MetricRow label="PV of FCF" value={formatResultCurrency(r.pvFcf)} />
-          <MetricRow label="Terminal value" value={formatResultCurrency(r.terminalValue)} />
-        </Panel>
         {r.sensitivity.length > 0 && <DataTable table={buildDcfSensitivityTable(r)} />}
       </div>
     ),
@@ -115,15 +113,13 @@ export default function DcfLboPage({ fixedMode }: { fixedMode?: 'dcf' | 'lbo' })
     getShareText: (r, _input, _formatResultCurrency) => `MOIC: ${r.moic.toFixed(2)}x, IRR: ${r.irr !== null ? (r.irr * 100).toFixed(1) : 'N/A'}%`,
     renderResults: (r, _input, formatResultCurrency) => (
       <div className="calc-results">
-        <HeroResult eyebrow="MOIC" title="MOIC" amount={`${r.moic.toFixed(2)}x`} caption={<p className="calc-hero-caption">IRR {r.irr !== null ? `${(r.irr * 100).toFixed(2)}%` : 'N/A'}.</p>} />
+        <HeroResult eyebrow="SPONSOR RETURN" title="Equity multiple (MOIC)" amount={`${r.moic.toFixed(2)}x`} />
         <KeyMetrics items={[
           { label: 'IRR', value: r.irr !== null ? `${(r.irr * 100).toFixed(2)}%` : 'N/A' },
-          { label: 'Exit equity', value: formatResultCurrency(r.exitEquity) },
+          { label: 'Exit enterprise value', value: formatResultCurrency(r.exitEv) },
+          { label: 'Exit equity', value: formatResultCurrency(r.exitEquity), note: (r.exitCash ?? 0) > 0 ? `Includes ${formatResultCurrency(r.exitCash ?? 0)} retained cash` : undefined },
         ]} />
-        <Panel title="Exit and sources">
-          <MetricRow label="Exit EV" value={formatResultCurrency(r.exitEv)} />
-          <MetricRow label="Exit equity" value={formatResultCurrency(r.exitEquity)} />
-          <MetricRow label="Retained cash" value={formatResultCurrency(r.exitCash ?? 0)} />
+        <Panel title="Sources and uses">
           <MetricRow label="Total sources" value={formatResultCurrency(r.sourcesTotal ?? 0)} />
           <MetricRow label="Total uses" value={formatResultCurrency(r.usesTotal ?? 0)} />
         </Panel>
@@ -180,9 +176,9 @@ export default function DcfLboPage({ fixedMode }: { fixedMode?: 'dcf' | 'lbo' })
                 {dcfForm.terminalMethod === 'exitMultiple' && (
                   <Input label="Exit multiple" suffix="x" type="number" value={dcfForm.exitMultiple} onChange={(e) => setDcfForm((f) => ({ ...f, exitMultiple: +e.target.value }))} error={dcfPage.errors.exitMultiple} />
                 )}
-                <Input label="Net debt" prefix="$" grouped signed value={dcfForm.netDebt} onValueChange={(n) => setDcfForm((f) => ({ ...f, netDebt: n }))} />
+                <Input label="Net debt" prefix={currencySymbol()} grouped signed value={dcfForm.netDebt} onValueChange={(n) => setDcfForm((f) => ({ ...f, netDebt: n }))} />
                 <Note>Net debt includes cash. Do not subtract cash again.</Note>
-                <Input label="Opening working capital" prefix="$" type="number" value={dcfForm.baseNwc ?? 0} onChange={(e)=>setDcfForm(f=>({...f,baseNwc:+e.target.value}))} />
+                <Input label="Opening working capital" prefix={currencySymbol()} type="number" value={dcfForm.baseNwc ?? 0} onChange={(e)=>setDcfForm(f=>({...f,baseNwc:+e.target.value}))} />
               </CalcSection>
               <CalcSection index={2} title="Forecast">
                 {dcfForm.forecast.map((year,i)=><fieldset key={i} className="calc-extra-row"><legend>Year {i+1}</legend>{(['revenue','ebitdaMargin','depreciation','taxRate','capexPercent','nwcPercent'] as const).map(key=><Input key={key} id={`dcf-${i}-${key}`} label={{revenue:'Revenue',ebitdaMargin:'EBITDA margin (%)',depreciation:'D&A',taxRate:'Cash tax rate (%)',capexPercent:'Capex / revenue (%)',nwcPercent:'Working capital / revenue (%)'}[key]} type="number" value={year[key]??0} onChange={e=>setDcfForm(f=>({...f,forecast:f.forecast.map((y,j)=>j===i?{...y,[key]:+e.target.value}:y)}))} />)}</fieldset>)}
@@ -194,9 +190,9 @@ export default function DcfLboPage({ fixedMode }: { fixedMode?: 'dcf' | 'lbo' })
           ) : (
             <>
               <CalcSection index={1} title="Deal">
-                <Input label="Purchase EV" prefix="$" grouped value={lboForm.purchaseEv} onValueChange={(n) => setLboForm((f) => ({ ...f, purchaseEv: n }))} error={lboPage.errors.purchaseEv} />
-                <Input label="Sponsor equity" prefix="$" grouped value={lboForm.sponsorEquity} onValueChange={(n) => setLboForm((f) => ({ ...f, sponsorEquity: n }))} error={lboPage.errors.sponsorEquity} />
-                <Input label="Initial debt" prefix="$" grouped value={lboForm.initialDebt} onValueChange={(n) => setLboForm((f) => ({ ...f, initialDebt: n }))} />
+                <Input label="Purchase EV" prefix={currencySymbol()} grouped value={lboForm.purchaseEv} onValueChange={(n) => setLboForm((f) => ({ ...f, purchaseEv: n }))} error={lboPage.errors.purchaseEv} />
+                <Input label="Sponsor equity" prefix={currencySymbol()} grouped value={lboForm.sponsorEquity} onValueChange={(n) => setLboForm((f) => ({ ...f, sponsorEquity: n }))} error={lboPage.errors.sponsorEquity} />
+                <Input label="Initial debt" prefix={currencySymbol()} grouped value={lboForm.initialDebt} onValueChange={(n) => setLboForm((f) => ({ ...f, initialDebt: n }))} />
                 <Input label="Interest rate" suffix="%" type="number" value={lboForm.interestRate} onChange={(e) => setLboForm((f) => ({ ...f, interestRate: +e.target.value }))} />
                 <Input label="Exit multiple" suffix="x" type="number" value={lboForm.exitMultiple} onChange={(e) => setLboForm((f) => ({ ...f, exitMultiple: +e.target.value }))} error={lboPage.errors.exitMultiple} />
                 <Input label="Transaction fees" type="number" value={lboForm.transactionFees??0} onChange={e=>setLboForm(f=>({...f,transactionFees:+e.target.value}))} error={lboPage.errors.transactionFees} />

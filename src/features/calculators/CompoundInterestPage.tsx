@@ -1,3 +1,4 @@
+import { currencySymbol } from '@/utils/currency'
 import { useEffect, useState } from 'react'
 import { TrendingUp, Wallet } from 'lucide-react'
 import { ValidationSummary } from '@/components/calculator/ValidationSummary'
@@ -88,23 +89,20 @@ export default function CompoundInterestPage() {
         />
         <KeyMetrics items={[
           { icon: <TrendingUp aria-hidden="true" />, label: 'Interest earned', value: formatResultCurrency(r.interestEarned) },
-          { icon: <Wallet aria-hidden="true" />, label: input.contribution < 0 ? 'Net capital' : 'Total contributions', value: formatResultCurrency(r.totalContributions) },
+          {
+            icon: <Wallet aria-hidden="true" />,
+            label: input.contribution < 0 ? 'Net capital' : 'Total contributions',
+            value: formatResultCurrency(r.totalContributions),
+            note: Math.abs(netDeposits) >= 0.005 ? `${formatResultCurrency(r.startingPrincipal)} start ${netDeposits < 0 ? '−' : '+'} ${formatResultCurrency(Math.abs(netDeposits))} ${netDeposits < 0 ? 'withdrawals' : 'deposits'}` : undefined,
+          },
+          ...(r.effectiveAnnualRate !== undefined ? [{ icon: <TrendingUp aria-hidden="true" />, label: 'Effective annual rate', value: `${r.effectiveAnnualRate.toFixed(4)}%` }] : []),
         ]} />
-        <Panel title="How the balance is built">
-          <MetricRow label="Starting principal" value={formatResultCurrency(r.startingPrincipal)} />
-          {Math.abs(netDeposits) >= 0.005 && (
-            <MetricRow
-              label={netDeposits < 0 ? 'Withdrawals' : 'Deposits'}
-              value={formatResultCurrency(Math.abs(netDeposits))}
-            />
-          )}
-          <MetricRow label="Interest earned" value={formatResultCurrency(r.interestEarned)} />
-          {r.effectiveAnnualRate !== undefined && <MetricRow label="Effective annual rate" value={`${r.effectiveAnnualRate.toFixed(4)}%`} />}
-          {r.depletionDate && <>
+        {r.depletionDate && (
+          <Panel title="Funds ran out">
             <MetricRow label="Funds depleted on" value={r.depletionDate} />
             <MetricRow label="Unmet withdrawals" value={formatResultCurrency(r.unmetWithdrawals)} />
-          </>}
-        </Panel>
+          </Panel>
+        )}
       </div>
       )
     },
@@ -127,7 +125,7 @@ export default function CompoundInterestPage() {
           <ValidationSummary errors={errors} />
           <CalcSection index={1} title="Starting point">
             <Input label="Start date" type="date" value={form.startDate ?? '2026-01-01'} onChange={e=>set('startDate',e.target.value)} error={errors.startDate} />
-            <Input label="Principal" prefix="$" grouped allowSignedTyping emptyAsNaN value={form.principal} onValueChange={(n) => set('principal', n)} error={errors.principal} />
+            <Input label="Principal" prefix={currencySymbol()} grouped allowSignedTyping emptyAsNaN value={form.principal} onValueChange={(n) => set('principal', n)} error={errors.principal} />
             <Input id="interest-rate" label="Nominal annual interest rate" suffix="%" type="number" signed allowSignedTyping emptyAsNaN value={form.interestRate} onValueChange={n => set('interestRate', n)} error={errors.interestRate} hint="Nominal annual rate with the compounding selected below; effective annual rate is shown in the results." />
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <Input label="Duration" type="number" allowSignedTyping emptyAsNaN value={form.duration} onValueChange={n => set('duration', n)} error={errors.duration} />
@@ -172,7 +170,7 @@ export default function CompoundInterestPage() {
               <Input
                 id="contribution"
                 label={withdrawing ? 'Withdrawal amount' : 'Deposit amount'}
-                prefix="$"
+                prefix={currencySymbol()}
                 grouped
                 emptyAsNaN
                 error={errors.contribution}

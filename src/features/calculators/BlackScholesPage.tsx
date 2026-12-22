@@ -1,8 +1,7 @@
-import { Activity, TrendingUp } from 'lucide-react'
+import { currencySymbol } from '@/utils/currency'
 import { CalculatorLayout } from '@/components/calculator/CalculatorLayout'
-import { CalcSection, HeroResult, KeyMetrics, Note, Panel, Toggle } from '@/components/calculator/sections'
+import { CalcSection, HeroResult, Note, Toggle } from '@/components/calculator/sections'
 import { Input } from '@/components/ui/Input'
-import { MetricRow } from '@/components/ui/ResultBlock'
 import { useCalculatorPage } from './useCalculatorPage'
 import {
   calculateBlackScholes,
@@ -37,19 +36,17 @@ export default function BlackScholesPage() {
     getShareText: (r, _input, formatResultCurrency) => `Call: ${formatResultCurrency(r.callPrice)}, Put: ${formatResultCurrency(r.putPrice)}`,
     renderResults: (r, _input, formatResultCurrency) => (
       <div className="calc-results">
-        <HeroResult eyebrow="CALL PRICE" title="Call price" amount={formatResultCurrency(r.callPrice)} caption={<p className="calc-hero-caption">Put price {formatResultCurrency(r.putPrice)}.</p>} />
-        <KeyMetrics items={[
-          { icon: <TrendingUp aria-hidden="true" />, label: 'Put price', value: formatResultCurrency(r.putPrice) },
-          { icon: <Activity aria-hidden="true" />, label: 'Delta (call)', value: r.greeks ? String(r.greeks.deltaCall) : '—' },
-        ]} />
-        {r.greeks && (
-          <Panel title="Greeks">
-            <MetricRow label="Delta (call)" value={r.greeks.deltaCall} />
-            <MetricRow label="Gamma" value={r.greeks.gamma} />
-            <MetricRow label="Vega" value={r.greeks.vega} />
-            <MetricRow label="Theta (call)" value={r.greeks.thetaCall} />
-          </Panel>
-        )}
+        <HeroResult
+          eyebrow="OPTION VALUE"
+          title="Call price"
+          amount={formatResultCurrency(r.callPrice)}
+          companion={(
+            <div className="calc-real-value">
+              <p className="calc-real-kicker" id="put-price-label">Put price</p>
+              <p className="calc-real-amount" aria-labelledby="put-price-label">{formatResultCurrency(r.putPrice)}</p>
+            </div>
+          )}
+        />
       </div>
     ),
   })
@@ -61,8 +58,8 @@ export default function BlackScholesPage() {
       inputs={
         <div className="calc-form">
           <CalcSection index={1} title="Contract">
-            <Input label="Stock price" prefix="$" grouped value={form.spot} onValueChange={(n) => set('spot', n)} error={errors.spot} />
-            <Input label="Strike price" prefix="$" grouped value={form.strike} onValueChange={(n) => set('strike', n)} error={errors.strike} />
+            <Input label="Stock price" prefix={currencySymbol()} grouped value={form.spot} onValueChange={(n) => set('spot', n)} error={errors.spot} />
+            <Input label="Strike price" prefix={currencySymbol()} grouped value={form.strike} onValueChange={(n) => set('strike', n)} error={errors.strike} />
             <Input label="Time to expiration" suffix="years" type="number" value={form.timeYears} onChange={(e) => set('timeYears', +e.target.value)} error={errors.timeYears} />
           </CalcSection>
           <CalcSection index={2} title="Market assumptions">

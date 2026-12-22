@@ -1,6 +1,6 @@
 export function parseDataset(input: string): number[] {
   const values: number[] = []
-  const lines = input.split(/[\n,;]+/)
+  const lines = input.split(/[\s,;]+/)
   for (const line of lines) {
     const trimmed = line.trim()
     if (!trimmed) continue
@@ -65,8 +65,12 @@ export function computeDescriptiveStats(values: number[]): DescriptiveStats {
 
 export function buildHistogramBins(values: number[], binCount = 8): Array<{ bin: string; count: number }> {
   if (values.length === 0) return []
-  const min = Math.min(...values)
-  const max = Math.max(...values)
+  let min = Infinity
+  let max = -Infinity
+  for (const v of values) {
+    if (v < min) min = v
+    if (v > max) max = v
+  }
   if (min === max) return [{ bin: String(min), count: values.length }]
   const width = (max - min) / binCount
   const bins = Array.from({ length: binCount }, () => 0)

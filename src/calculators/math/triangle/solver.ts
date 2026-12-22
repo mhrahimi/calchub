@@ -112,6 +112,9 @@ export function solveTriangle(
         return [makeSolution(a, b, c, A, B, C)]
       }
       const B1 = toDeg(Math.asin(sinB))
+      // With an obtuse (or right) A the other angle must be acute and A + B must stay below 180°;
+      // otherwise the side lengths cannot form a triangle (e.g. A = 100°, a = b).
+      if (A + B1 >= 180 - 1e-9) return []
       const C1 = 180 - A - B1
       const c1 = (a * Math.sin(toRad(C1))) / Math.sin(toRad(A))
       const sol1 = makeSolution(a, b, c1, A, B1, C1)

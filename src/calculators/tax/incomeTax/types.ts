@@ -38,6 +38,10 @@ export interface IncomeTaxResult {
   }>
   federalSurtax: number
   regionalSurtax: number
+  /** Basic personal amount credits and Quebec abatement, already subtracted from federalTax / regionalTax. */
+  federalCredit: number
+  regionalCredit: number
+  federalAbatement: number
   taxConfigVersion: string
   notes: string[]
   coverage: { status: 'approximate'; taxYear: number; jurisdiction: string; sourceDate: string | null; sources: string[]; included: string[]; excluded: string[] }

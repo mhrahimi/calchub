@@ -20,6 +20,18 @@ export interface SurtaxRule {
   rate: number
 }
 
+/** Non-refundable basic personal amount, applied as a credit against tax after brackets. */
+export interface BasicPersonalCredit {
+  amount: number
+  /** Floor of an income-tested reduction (federal Canada). */
+  minimumAmount?: number
+  /** Net income at which the reduction starts and ends. */
+  phaseOutStart?: number
+  phaseOutEnd?: number
+  /** Credit = amount × creditRate. Usually the lowest bracket rate. */
+  creditRate: number
+}
+
 export interface TaxJurisdictionConfig {
   id: string
   country: TaxCountry
@@ -32,6 +44,9 @@ export interface TaxJurisdictionConfig {
   bracketsByStatus?: Partial<Record<FilingStatus, TaxBracket[]>>
   standardDeductionByStatus?: Partial<Record<FilingStatus, number>>
   surtaxes?: SurtaxRule[]
+  basicPersonalCredit?: BasicPersonalCredit
+  /** Share of basic federal tax that residents of this region do not pay (Quebec abatement). */
+  federalAbatementRate?: number
   metadata?: {
     source?: string
     sourceDate?: string
@@ -54,6 +69,8 @@ export interface ProgressiveTaxResult {
   effectiveRate: number
   bracketBreakdown: BracketSlice[]
   surtax: number
+  /** Basic personal amount credit actually used (never more than the tax before credits). */
+  credit: number
 }
 
 export interface CombinedTaxResult {
@@ -70,6 +87,11 @@ export interface CombinedTaxResult {
   regionalBreakdown: BracketSlice[]
   federalSurtax: number
   regionalSurtax: number
+  /** Basic personal amount credits applied (already subtracted from federalTax / regionalTax). */
+  federalCredit: number
+  regionalCredit: number
+  /** Federal tax removed by a regional abatement (Quebec), already subtracted from federalTax. */
+  federalAbatement: number
   standardDeduction: number
   pretaxDeductions: number
 }

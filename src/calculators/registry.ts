@@ -128,6 +128,18 @@ export const CALCULATOR_REGISTRY: CalculatorMeta[] = [
     route: '/calculators/savings-goal',
   },
   {
+    id: 'budget',
+    title: 'Budget Planner',
+    description: 'Plan income and spending, see where money goes, and track savings and home equity.',
+    categories: ['financial', 'tax-salary'],
+    categorySlug: 'financial',
+    keywords: ['budget', 'spending', 'expenses', 'income', 'cash flow', 'sankey', '50/30/20', 'savings rate', 'take home', 'equity', 'mortgage', 'household'],
+    icon: 'PieChart',
+    implemented: true,
+    route: '/calculators/budget',
+    popular: true,
+  },
+  {
     id: 'salary',
     title: 'Salary Calculator',
     description: 'Estimate take-home pay across pay frequencies.',
@@ -351,7 +363,7 @@ export const POPULAR_IDS = [
   'standard-deviation',
 ]
 
-export const RECOMMENDED_IDS = ['mortgage', 'compound-interest', 'investment', 'loan', 'savings-goal']
+export const RECOMMENDED_IDS = ['mortgage', 'budget', 'compound-interest', 'investment', 'loan', 'savings-goal']
 
 export function getCalculatorById(id: string): CalculatorMeta | undefined {
   return CALCULATOR_REGISTRY.find((c) => c.id === id)

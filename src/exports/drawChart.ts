@@ -3,6 +3,8 @@ import type { CalculationProvenance } from './provenance'
 import type { jsPDF } from 'jspdf'
 import type { ChartData, ChartSeries } from '@/calculators/types'
 import { downsamplePoints } from '@/utils/chartSample'
+import { layoutSankey } from '@/utils/sankeyLayout'
+import { SANKEY_ROLE_COLORS, labelLines, ribbonColor, sankeyLegend, truncateLabel } from '@/utils/sankeyStyle'
 
 const COLORS = ['#163B8C', '#4A7FD4', '#8A94A6', '#102A66', '#6B8F71', '#C07850', '#7A6B9A', '#3D6B8A']
 const PLOT_HEIGHT = 150
@@ -62,6 +64,11 @@ export function drawChart(doc: jsPDF, chart: ChartData, x: number, y: number, wi
   const plotY = y + TITLE_H + 6
   const plotW = width - AXIS_LEFT - 8
   const plotH = PLOT_HEIGHT
+
+  if (chart.type === 'sankey') {
+    drawSankey(doc, chart, x, plotY, width, plotH + AXIS_BOTTOM - 6, provenance)
+    return PDF_CHART_BLOCK_HEIGHT
+  }
 
   if (chart.type === 'pie') {
     drawPie(doc, chart, plotX, plotY, plotW, plotH)
@@ -300,6 +307,94 @@ function drawLegend(
     if(item.dashed){doc.setDrawColor(...rgb);doc.setLineDashPattern([2,2],0);doc.line(lx,ly-2,lx+8,ly-2);doc.setLineDashPattern([],0)}else doc.rect(lx, ly - 6, 8, 8, 'F')
     doc.setTextColor(17, 24, 39)
     doc.text(item.name, lx + 11, ly)
+    lx += 22 + tw
+  }
+}
+
+const SANKEY_LABEL_LEFT = 74
+const SANKEY_LABEL_RIGHT = 96
+
+function mixWithWhite(rgb: [number, number, number], strength: number): [number, number, number] {
+  return [0, 1, 2].map((i) => Math.round(rgb[i] * strength + 255 * (1 - strength))) as [number, number, number]
+}
+
+/** Draws the flow diagram in its compact form: line items are left to the budget table. */
+function drawSankey(doc: jsPDF, chart: ChartData, x: number, y: number, width: number, height: number, provenance?: CalculationProvenance) {
+  const flows = chart.flows
+  const innerWidth = Math.max(120, width - SANKEY_LABEL_LEFT - SANKEY_LABEL_RIGHT)
+  const layout = flows ? layoutSankey(flows, { width: innerWidth, height, compact: true, nodeWidth: 8, nodePadding: 8 }) : null
+  if (!layout || layout.nodes.length === 0) {
+    doc.setFont('Report', 'normal')
+    doc.setFontSize(9)
+    doc.setTextColor(91, 100, 117)
+    doc.text('No chart data', x, y + height / 2)
+    return
+  }
+  const ox = x + SANKEY_LABEL_LEFT
+  const whole = new Intl.NumberFormat(provenance?.locale ?? 'en-US', { maximumFractionDigits: 0 })
+
+  for (const ribbon of layout.links) {
+    const steps = 18
+    const top: Array<[number, number]> = []
+    const bottom: Array<[number, number]> = []
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps
+      const ease = t * t * (3 - 2 * t)
+      const px = ox + ribbon.x0 + (ribbon.x1 - ribbon.x0) * t
+      const py = y + ribbon.y0 + (ribbon.y1 - ribbon.y0) * ease
+      top.push([px, py - ribbon.thickness / 2])
+      bottom.push([px, py + ribbon.thickness / 2])
+    }
+    const points = [...top, ...bottom.reverse()]
+    const rgb = mixWithWhite(hexToRgb(ribbonColor(layout, ribbon.source, ribbon.target)), 0.35)
+    doc.setFillColor(...rgb)
+    const segments: Array<[number, number]> = points.slice(1).map((point, index) => [point[0] - points[index][0], point[1] - points[index][1]])
+    doc.lines(segments, points[0][0], points[0][1], [1, 1], 'F', true)
+  }
+
+  const lastColumn = layout.columns - 1
+  const lines = labelLines(layout, 20)
+  doc.setFont('Report', 'normal')
+  doc.setFontSize(7)
+  for (const node of layout.nodes) {
+    doc.setFillColor(...hexToRgb(SANKEY_ROLE_COLORS[node.role]))
+    doc.rect(ox + node.x, y + node.y, node.width, Math.max(node.height, 1), 'F')
+    const left = node.column === 0
+    const labelX = left ? ox + node.x - 4 : ox + node.x + node.width + 4
+    const center = y + node.y + node.height / 2
+    doc.setTextColor(17, 24, 39)
+    doc.setFont('Report', 'bold')
+    const align = left ? 'right' : 'left'
+    if (lines.get(node.id) === 2) {
+      doc.text(truncateLabel(node.label, left || node.column === lastColumn ? 18 : 16), labelX, center - 1, { align })
+      doc.setFont('Report', 'normal')
+      doc.setTextColor(91, 100, 117)
+      doc.text(whole.format(node.value), labelX, center + 7, { align })
+    } else {
+      // Packed nodes: name and amount share one line, drawn from the node outward.
+      const name = truncateLabel(node.label, 14)
+      const amountText = `  ${whole.format(node.value)}`
+      doc.setFont('Report', 'normal')
+      const amountWidth = doc.getTextWidth(amountText)
+      doc.setFont('Report', 'bold')
+      const nameWidth = doc.getTextWidth(name)
+      const start = left ? labelX - nameWidth - amountWidth : labelX
+      doc.text(name, start, center + 2.5)
+      doc.setFont('Report', 'normal')
+      doc.setTextColor(91, 100, 117)
+      doc.text(amountText, start + nameWidth, center + 2.5)
+    }
+  }
+
+  let lx = x
+  const ly = y + height + 14
+  doc.setFontSize(8)
+  for (const item of sankeyLegend(layout)) {
+    const tw = doc.getTextWidth(item.label)
+    doc.setFillColor(...hexToRgb(item.color))
+    doc.rect(lx, ly - 6, 8, 8, 'F')
+    doc.setTextColor(17, 24, 39)
+    doc.text(item.label, lx + 11, ly)
     lx += 22 + tw
   }
 }

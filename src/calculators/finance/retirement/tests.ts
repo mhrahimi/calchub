@@ -169,7 +169,8 @@ describe('retirement', () => {
       country: 'US',
       jurisdictionId: 'texas',
       filingStatus: 'single',
-      pretaxDeductions: 15000,
+      pretaxDeductions: 5000,
+      pretaxRetirement: 10000,
       taxYear: 2026,
     })
     expect(result.estimatedNetAnnual).toBe(salary.estimatedNetAnnual)

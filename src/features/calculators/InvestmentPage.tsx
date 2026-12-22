@@ -1,3 +1,4 @@
+import { currencySymbol } from '@/utils/currency'
 import { TrendingUp, Wallet } from 'lucide-react'
 import { ValidationSummary } from '@/components/calculator/ValidationSummary'
 import { CONTRIBUTION_OPTIONS, contributionUnit, elapsedTimeLabel, growthFrequency } from '@/utils/growthProjection'
@@ -44,20 +45,17 @@ export default function InvestmentPage() {
           amount={input.solveFor === 'rate' ? `${r.solvedValue.toFixed(4)}%` : input.solveFor === 'periods' ? r.elapsedTime ?? `${r.solvedValue} years` : formatResultCurrency(r.solvedValue)}
         />
         <KeyMetrics items={[
-          { icon: <Wallet aria-hidden="true" />, label: 'Ending balance', value: formatResultCurrency(r.endingBalance) },
+          ...(input.solveFor !== 'fv' ? [{ icon: <Wallet aria-hidden="true" />, label: 'Ending balance', value: formatResultCurrency(r.endingBalance) }] : []),
+          { icon: <Wallet aria-hidden="true" />, label: 'Total contributions', value: formatResultCurrency(r.totalContributions), note: r.startingPrincipal > 0 ? `plus ${formatResultCurrency(r.startingPrincipal)} starting investment` : undefined },
           { icon: <TrendingUp aria-hidden="true" />, label: 'Investment earnings', value: formatResultCurrency(r.investmentEarnings) },
+          ...(r.effectiveAnnualRate !== undefined ? [{ icon: <TrendingUp aria-hidden="true" />, label: 'Effective annual return', value: `${r.effectiveAnnualRate.toFixed(4)}%` }] : []),
         ]} />
-        <Panel title="How the balance is built">
-          <MetricRow label="Starting principal" value={formatResultCurrency(r.startingPrincipal)} />
-          <MetricRow label="Total contributions" value={formatResultCurrency(r.totalContributions)} />
-          <MetricRow label="Investment earnings" value={formatResultCurrency(r.investmentEarnings)} />
-          <MetricRow label="Ending balance" value={formatResultCurrency(r.endingBalance)} />
-          {r.effectiveAnnualRate !== undefined && <MetricRow label="Effective annual return" value={`${r.effectiveAnnualRate.toFixed(4)}%`} />}
-          {r.depletionPeriod !== undefined && <>
+        {r.depletionPeriod !== undefined && (
+          <Panel title="Funds ran out">
             <MetricRow label="Funds depleted after" value={elapsedTimeLabel(Math.round(r.depletionPeriod * (growthFrequency(input.contributionFrequency)?.periods ?? 12)), input.contributionFrequency)} />
             <MetricRow label="Unmet withdrawals" value={formatResultCurrency(r.unmetWithdrawals)} />
-          </>}
-        </Panel>
+          </Panel>
+        )}
       </div>
     ),
   })
@@ -73,12 +71,12 @@ export default function InvestmentPage() {
             <Select label="Solve for" error={errors.solveFor} value={form.solveFor} onChange={(v) => set('solveFor', v as InvestmentInput['solveFor'])} options={[{ value: 'fv', label: 'Future value' }, { value: 'pmt', label: 'Contribution' }, { value: 'rate', label: 'Return rate' }, { value: 'periods', label: 'Time' }]} />
           </CalcSection>
           <CalcSection index={2} title="Known values">
-            {form.solveFor !== 'pv' && <Input label="Starting investment" prefix="$" grouped allowSignedTyping emptyAsNaN value={form.startingInvestment} onValueChange={(n) => set('startingInvestment', n)} error={errors.startingInvestment} />}
+            {form.solveFor !== 'pv' && <Input label="Starting investment" prefix={currencySymbol()} grouped allowSignedTyping emptyAsNaN value={form.startingInvestment} onValueChange={(n) => set('startingInvestment', n)} error={errors.startingInvestment} />}
             <Select label="Contribution frequency" value={form.contributionFrequency} onChange={v => set('contributionFrequency', v)} options={CONTRIBUTION_OPTIONS} error={errors.contributionFrequency} />
             {form.solveFor !== 'pmt' && <Input
               id="periodic-contribution"
               label={`Contribution per ${contributionUnit(form.contributionFrequency)}`}
-              prefix="$" grouped signed allowSignedTyping emptyAsNaN
+              prefix={currencySymbol()} grouped signed allowSignedTyping emptyAsNaN
               value={form.periodicContribution}
               onValueChange={(n) => set('periodicContribution', n)}
               error={errors.periodicContribution}
@@ -92,7 +90,7 @@ export default function InvestmentPage() {
             </div>}
             <SegmentedControl label="Contribution timing" error={errors.contributionTiming} options={[{ value: 'end', label: 'End of period' }, { value: 'begin', label: 'Beginning' }]} value={form.contributionTiming} onChange={(v) => set('contributionTiming', v)} />
             {form.solveFor !== 'fv' && <>
-              <Input label="Target value" prefix="$" grouped allowSignedTyping emptyAsNaN value={form.targetValue ?? ''} onValueChange={(n) => set('targetValue', Number.isNaN(n) ? undefined : n)} error={errors.targetValue} />
+              <Input label="Target value" prefix={currencySymbol()} grouped allowSignedTyping emptyAsNaN value={form.targetValue ?? ''} onValueChange={(n) => set('targetValue', Number.isNaN(n) ? undefined : n)} error={errors.targetValue} />
               <p className="calc-note">{form.solveFor === 'periods' ? 'Lower targets with withdrawals or negative returns are drawdown goals. Time is measured at contribution and period-end events.' : 'The selected unknown is calculated from your target and the inputs above.'}</p>
             </>}
             <Note>Your estimate updates automatically as you edit.</Note>

@@ -153,7 +153,7 @@ export function buildInflationTable(result: InflationResult): TableData {
   return {
     title: 'Year-by-year',
     columns: [
-      { key: 'year', label: result.mode === 'historical' ? 'Year' : 'Year offset', align: 'right' },
+      { key: 'year', label: result.mode === 'historical' ? 'Year' : 'Year offset', align: 'right', ...(result.mode === 'historical' ? { format: 'text' as const } : {}) },
       { key: 'value', label: 'Value', align: 'right', format: 'currency' },
     ],
     rows: result.schedule.map((s) => ({ year: s.year, value: s.value })),

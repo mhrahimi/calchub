@@ -177,15 +177,10 @@ export function explainInvestment(input: InvestmentInput, result: InvestmentResu
 
 export function buildInvestmentCharts(result: InvestmentResult): ChartData[] {
   return [
-    {
-      type: 'line',
-      title: 'Portfolio growth',
-      valueFormat: 'currency',
-      series: [{ name: 'Balance', data: downsamplePoints(result.schedule, 241).map((s) => ({ x: s.period, y: s.balance })), color: '#163B8C' }],
-    },
+    // One stacked chart: the top edge is the balance, the bands show how much is capital and how much is earnings.
     {
       type: 'area',
-      title: 'Contributions vs earnings',
+      title: 'Balance growth: contributions vs earnings',
       stacked: true,
       valueFormat: 'currency',
       series: [
@@ -200,7 +195,7 @@ export function buildInvestmentTable(result: InvestmentResult): TableData {
   return {
     title: 'Growth schedule',
     columns: [
-      { key: 'period', label: 'Year', align: 'right', format: 'number' },
+      { key: 'period', label: 'Year', align: 'right', format: 'number', precision: 2 },
       { key: 'balance', label: 'Balance', align: 'right', format: 'currency' },
       { key: 'contributions', label: 'Contributions', align: 'right', format: 'currency' },
       { key: 'earnings', label: 'Earnings', align: 'right', format: 'currency' },

@@ -17,6 +17,7 @@ interface DataTableProps {
 function formatCell(value: string | number, format?: string, p?: CalculationProvenance, precision?: number, unit?:string, currencyDisplay: CurrencyDisplay = 'code'): string {
   if (typeof value === 'string') return format==='text'||format==='date'?value:displayMetric(value,p?.locale??'en-US')
   if (!Number.isFinite(value)) return value===Infinity?'No upper limit':'Not defined'
+  if (format === 'text') return String(value)
   if (format === 'currency') return snapshotCurrency(value,p,currencyDisplay)
   if (format === 'percent') return displayNumber(value*100,p?.locale??'en-US',precision??2,true)+'%'
   return displayNumber(value,p?.locale??'en-US',precision??(Number.isInteger(value)?0:4))+(unit?` ${unit}`:'')

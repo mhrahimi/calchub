@@ -17,12 +17,23 @@ export interface CalculationProvenance {
   assumptions: string[]
 }
 
+/** A budget that estimates tax or reads a loan is denominated in that country's money; otherwise it follows the display setting. */
+function budgetCurrency(input: Record<string, unknown>, fallback: string): string {
+  const incomes = Array.isArray(input.incomes) ? (input.incomes as Array<{ basis?: string; amount?: number }>) : []
+  const tax = input.tax as { country?: string } | undefined
+  if (tax?.country && incomes.some((income) => income.basis === 'gross' && (income.amount ?? 0) > 0)) return tax.country === 'CA' ? 'CAD' : 'USD'
+  const expenses = Array.isArray(input.expenses) ? (input.expenses as Array<{ loan?: { country?: string } }>) : []
+  const loan = expenses.find((expense) => expense.loan)?.loan
+  if (loan?.country) return loan.country === 'CA' ? 'CAD' : 'USD'
+  return fallback
+}
+
 export function captureProvenance(id: string, inputs: object, metadata: ResultMetadata, settings: AppSettings, results: unknown, calculatedAt = new Date().toISOString()): CalculationProvenance {
   const input = inputs as Record<string, unknown>
   const r = results as Record<string, unknown>
   const units = Object.fromEntries(Object.entries(input).filter(([key,value]) => /(?:Unit|Frequency|Timing|System|Convention)$/.test(key) && typeof value === 'string').map(([key,value])=>[key,String(value)]))
   // Jurisdiction-specific calculations are denominated in that jurisdiction's money.
-  const currency = ['income-tax','salary'].includes(id) && input.country ? (input.country === 'CA' ? 'CAD' : 'USD') : id === 'inflation' && input.mode === 'historical' ? 'USD' : settings.currency
+  const currency = ['income-tax','salary'].includes(id) && input.country ? (input.country === 'CA' ? 'CAD' : 'USD') : id === 'budget' ? budgetCurrency(input, settings.currency) : id === 'inflation' && input.mode === 'historical' ? 'USD' : settings.currency
   return { currency, locale: settings.numberFormat, measurementSystem: settings.measurementSystem, calculatedAt, modelVersion: metadata.modelVersion,
     taxConfigVersion: typeof r.taxConfigVersion === 'string' ? r.taxConfigVersion : undefined,
     dataRevision: id === 'inflation' && input.mode === 'historical' ? CPI_VERSION : undefined,

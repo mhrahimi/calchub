@@ -1,3 +1,4 @@
+import { currencySymbol } from '@/utils/currency'
 import { useState } from 'react'
 import { Banknote, CalendarDays } from 'lucide-react'
 import { CalculatorLayout } from '@/components/calculator/CalculatorLayout'
@@ -37,6 +38,7 @@ export default function SalaryPage() {
       jurisdictionId: defaultJurisdictionId(country),
       filingStatus: 'single',
       pretaxDeductions: 0,
+      pretaxRetirement: 0,
       taxYear: settings.defaultTaxYear,
     }
   })
@@ -85,7 +87,6 @@ export default function SalaryPage() {
             ]}
           />
           <Panel title="Taxes and payroll">
-            <MetricRow label="Gross" value={formatResultCurrency(r.annualGross)} />
             <MetricRow label="Federal tax" value={formatResultCurrency(r.federalTax)} />
             <MetricRow label="State / provincial" value={formatResultCurrency(r.regionalTax)} />
             <MetricRow label="Payroll" value={formatResultCurrency(r.payrollTotal)} />
@@ -93,9 +94,11 @@ export default function SalaryPage() {
               <MetricRow key={item.label} label={item.label} value={formatResultCurrency(item.amount)} />
             ))}
             {r.pretaxDeductions > 0 && (
-              <MetricRow label="Pretax deductions" value={formatResultCurrency(r.pretaxDeductions)} />
+              <MetricRow label="Other pre-tax deductions" value={formatResultCurrency(r.pretaxDeductions)} />
             )}
-            <MetricRow label={perLabel} value={formatResultCurrency(r.convertedAmount)} />
+            {(r.pretaxRetirement ?? 0) > 0 && (
+              <MetricRow label="Pre-tax retirement" value={formatResultCurrency(r.pretaxRetirement)} />
+            )}
           </Panel>
           <p className="text-xs text-text-muted pt-2 pb-2">
             Tax year {input.taxYear ?? 2026} estimate — not a tax return.
@@ -121,7 +124,7 @@ export default function SalaryPage() {
           <CalcSection index={1} title="Pay">
             <Input
               label="Amount"
-              prefix="$"
+              prefix={currencySymbol()}
               grouped
               value={form.amount}
               onValueChange={(n) => set('amount', n)}
@@ -192,12 +195,22 @@ export default function SalaryPage() {
               />
             )}
             <Input
-              label="Deductions exempt from income and payroll tax (annual)"
-              hint="Only deductions eligible for both. Other deduction types are not modeled."
-              prefix="$"
+              label="Pre-tax retirement (annual)"
+              hint="401(k), 403(b) or RRSP contributions from pay. They lower income tax but not Social Security, Medicare, CPP or EI."
+              prefix={currencySymbol()}
+              grouped
+              value={form.pretaxRetirement ?? 0}
+              onValueChange={(n) => set('pretaxRetirement', n)}
+              error={errors.pretaxRetirement}
+            />
+            <Input
+              label="Other pre-tax deductions (annual)"
+              hint="Health premiums, HSA or FSA. These lower income tax and, in the US, payroll tax."
+              prefix={currencySymbol()}
               grouped
               value={form.pretaxDeductions ?? 0}
               onValueChange={(n) => set('pretaxDeductions', n)}
+              error={errors.pretaxDeductions}
             />
           </CalcSection>
           <Note>Your estimate updates automatically as you edit.</Note>

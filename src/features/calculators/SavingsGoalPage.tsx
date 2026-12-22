@@ -1,9 +1,9 @@
+import { currencySymbol } from '@/utils/currency'
 import { CalendarDays, Wallet } from 'lucide-react'
 import { CalculatorLayout } from '@/components/calculator/CalculatorLayout'
-import { CalcSection, HeroResult, KeyMetrics, Note, Panel } from '@/components/calculator/sections'
+import { CalcSection, HeroResult, KeyMetrics, Note } from '@/components/calculator/sections'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
-import { MetricRow } from '@/components/ui/ResultBlock'
 import { useCalculatorPage } from './useCalculatorPage'
 import { calculateSavingsGoal, explainSavingsGoal, buildSavingsGoalCharts, buildSavingsGoalTable } from '@/calculators/finance/savingsGoal/calculate'
 import { validateSavingsGoal } from '@/calculators/finance/savingsGoal/validation'
@@ -20,6 +20,8 @@ const defaultInput: SavingsGoalInput = {
   periodicContribution: 300,
 }
 
+const PER_FREQUENCY: Record<string, string> = { monthly: '/month', 'bi-weekly': '/2 weeks', weekly: '/week', quarterly: '/quarter', annual: '/year' }
+
 export default function SavingsGoalPage() {
   const { form, set, errors, handleCalculate, layoutProps } = useCalculatorPage({
     calculatorId: 'savings-goal',
@@ -31,36 +33,28 @@ export default function SavingsGoalPage() {
     buildTable: buildSavingsGoalTable,
     live: true,
     csvFilename: 'savings-goal.csv',
-    getShareText: (r, _input, formatResultCurrency) => `Savings goal: contribute ${formatResultCurrency(r.requiredContribution)}/period`,
-    renderResults: (r, input, formatResultCurrency) => (
+    getShareText: (r, _input, formatResultCurrency) => `Savings goal: contribute ${formatResultCurrency(r.requiredContribution)} ${PER_FREQUENCY[_input.contributionFrequency] ?? 'per period'}`,
+    renderResults: (r, input, formatResultCurrency) => {
+      const per = PER_FREQUENCY[input.contributionFrequency] ?? '/period'
+      const horizon = `${Number(r.timeToGoal.toFixed(2))} years`
+      return (
       <div className="calc-results">
         <HeroResult
           eyebrow="YOUR GOAL"
           title={input.solveFor === 'contribution' ? 'Required contribution' : input.solveFor === 'time' ? 'Time to goal' : 'Projected balance'}
-          amount={input.solveFor === 'contribution' ? formatResultCurrency(r.requiredContribution) : input.solveFor === 'time' ? `${Number(r.timeToGoal.toFixed(4))} years` : formatResultCurrency(r.projectedBalance)}
-          unit={input.solveFor === 'contribution' ? '/period' : undefined}
+          amount={input.solveFor === 'contribution' ? formatResultCurrency(r.requiredContribution) : input.solveFor === 'time' ? horizon : formatResultCurrency(r.projectedBalance)}
+          unit={input.solveFor === 'contribution' ? per : undefined}
         />
         <KeyMetrics items={[
-          { icon: <Wallet aria-hidden="true" />, label: 'Projected balance', value: formatResultCurrency(r.projectedBalance) },
-          { icon: <CalendarDays aria-hidden="true" />, label: 'Time horizon', value: `${Number(r.timeToGoal.toFixed(4))} years` },
+          ...(input.solveFor !== 'contribution' ? [{ icon: <Wallet aria-hidden="true" />, label: `Contribution ${per}`, value: formatResultCurrency(r.requiredContribution) }] : []),
+          ...(input.solveFor !== 'balance' ? [{ icon: <Wallet aria-hidden="true" />, label: 'Projected balance', value: formatResultCurrency(r.projectedBalance) }] : []),
+          ...(input.solveFor !== 'time' ? [{ icon: <CalendarDays aria-hidden="true" />, label: 'Time horizon', value: horizon }] : []),
+          { icon: <Wallet aria-hidden="true" />, label: 'Total contributions', value: formatResultCurrency(r.totalContributions) },
+          ...(r.unmetWithdrawals > 0 ? [{ icon: <Wallet aria-hidden="true" />, label: 'Unmet withdrawals', value: formatResultCurrency(r.unmetWithdrawals) }] : []),
         ]} />
-        <Panel title="Path to the goal">
-          {input.solveFor !== 'contribution' && (
-            <MetricRow label="Contribution per period" value={formatResultCurrency(r.requiredContribution)} />
-          )}
-          {input.solveFor !== 'balance' && (
-            <MetricRow label="Projected balance" value={formatResultCurrency(r.projectedBalance)} />
-          )}
-          {input.solveFor !== 'time' && (
-            <MetricRow label="Time horizon" value={`${Number(r.timeToGoal.toFixed(4))} years`} />
-          )}
-          <MetricRow label="Total contributions" value={formatResultCurrency(r.totalContributions)} />
-          {r.unmetWithdrawals > 0 && (
-            <MetricRow label="Unmet withdrawals" value={formatResultCurrency(r.unmetWithdrawals)} />
-          )}
-        </Panel>
       </div>
-    ),
+      )
+    },
   })
 
   return (
@@ -82,12 +76,12 @@ export default function SavingsGoalPage() {
             />
           </CalcSection>
           <CalcSection index={2} title="Known values">
-            <Input label="Current savings" prefix="$" grouped value={form.currentSavings} onValueChange={(n) => set('currentSavings', n)} error={errors.currentSavings} />
-            <Input label="Goal amount" prefix="$" grouped value={form.goalAmount} onValueChange={(n) => set('goalAmount', n)} error={errors.goalAmount} />
+            <Input label="Current savings" prefix={currencySymbol()} grouped value={form.currentSavings} onValueChange={(n) => set('currentSavings', n)} error={errors.currentSavings} />
+            <Input label="Goal amount" prefix={currencySymbol()} grouped value={form.goalAmount} onValueChange={(n) => set('goalAmount', n)} error={errors.goalAmount} />
             {form.solveFor !== 'contribution' && (
               <Input
                 label="Contribution per period"
-                prefix="$"
+                prefix={currencySymbol()}
                 grouped
                 signed
                 value={form.periodicContribution ?? 0}

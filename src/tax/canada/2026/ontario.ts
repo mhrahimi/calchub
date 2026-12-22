@@ -5,6 +5,7 @@ export const ontario2026: TaxJurisdictionConfig = {
   country: 'CA',
   year: 2026,
   name: 'Ontario',
+  basicPersonalCredit: { amount: 12989, creditRate: 0.0505 },
   brackets: [
     { lower: 0, upper: 53891, rate: 0.0505 },
     { lower: 53891, upper: 107785, rate: 0.0915 },
@@ -14,6 +15,6 @@ export const ontario2026: TaxJurisdictionConfig = {
   ],
   metadata: {
     source: 'CRA 2026 provincial brackets',
-    notes: ['Ontario Health Premium and provincial surtax are not modeled.'],
+    notes: ['Basic personal amount is applied; the 2026 amount is provisional. Ontario Health Premium and provincial surtax are not modeled.'],
   },
 }

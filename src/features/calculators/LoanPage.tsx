@@ -1,9 +1,9 @@
+import { currencySymbol } from '@/utils/currency'
 import { CalculatorLayout } from '@/components/calculator/CalculatorLayout'
-import { CalcSection, HeroResult, KeyMetrics, Note, Panel } from '@/components/calculator/sections'
+import { CalcSection, HeroResult, KeyMetrics, Note } from '@/components/calculator/sections'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
-import { MetricRow } from '@/components/ui/ResultBlock'
 import { useCalculatorPage } from './useCalculatorPage'
 import { calculateLoan, explainLoan, buildLoanCharts, buildLoanTable } from '@/calculators/finance/loan/calculate'
 import { validateLoan } from '@/calculators/finance/loan/validation'
@@ -40,14 +40,10 @@ export default function LoanPage() {
           amount={formatResultCurrency(r.payment)}
         />
         <KeyMetrics items={[
+          { icon: <Wallet aria-hidden="true" />, label: 'Amount financed', value: formatResultCurrency(r.financedAmount) },
           { icon: <Percent aria-hidden="true" />, label: 'Total interest', value: formatResultCurrency(r.totalInterest) },
           { icon: <Wallet aria-hidden="true" />, label: 'Total cost', value: formatResultCurrency(r.totalCost) },
         ]} />
-        <Panel title="Loan snapshot">
-          <MetricRow label="Financed amount" value={formatResultCurrency(r.financedAmount)} />
-          <MetricRow label="Total interest" value={formatResultCurrency(r.totalInterest)} />
-          <MetricRow label="Total cost" value={formatResultCurrency(r.totalCost)} />
-        </Panel>
       </div>
     ),
   })
@@ -61,15 +57,15 @@ export default function LoanPage() {
           <CalcSection index={1} title="What you are financing">
             <SegmentedControl options={[{ value: 'standard', label: 'Standard Loan' }, { value: 'auto', label: 'Auto Loan' }]} value={form.mode} onChange={(v) => set('mode', v)} />
             {form.mode === 'standard' ? (
-              <Input label="Loan amount" prefix="$" grouped value={form.loanAmount ?? 0} onValueChange={(n) => set('loanAmount', n)} error={errors.loanAmount} />
+              <Input label="Loan amount" prefix={currencySymbol()} grouped value={form.loanAmount ?? 0} onValueChange={(n) => set('loanAmount', n)} error={errors.loanAmount} />
             ) : (
               <>
-                <Input label="Vehicle price" prefix="$" grouped value={form.vehiclePrice ?? 0} onValueChange={(n) => set('vehiclePrice', n)} error={errors.vehiclePrice} />
-                <Input label="Cash down" prefix="$" grouped value={form.cashDown ?? 0} onValueChange={(n) => set('cashDown', n)} error={errors.cashDown} />
-                <Input label="Trade-in value" prefix="$" grouped value={form.tradeIn ?? 0} onValueChange={(n) => set('tradeIn', n)} />
-                <Input label="Rebates" prefix="$" grouped value={form.rebates ?? 0} onValueChange={(n) => set('rebates', n)} />
+                <Input label="Vehicle price" prefix={currencySymbol()} grouped value={form.vehiclePrice ?? 0} onValueChange={(n) => set('vehiclePrice', n)} error={errors.vehiclePrice} />
+                <Input label="Cash down" prefix={currencySymbol()} grouped value={form.cashDown ?? 0} onValueChange={(n) => set('cashDown', n)} error={errors.cashDown} />
+                <Input label="Trade-in value" prefix={currencySymbol()} grouped value={form.tradeIn ?? 0} onValueChange={(n) => set('tradeIn', n)} />
+                <Input label="Rebates" prefix={currencySymbol()} grouped value={form.rebates ?? 0} onValueChange={(n) => set('rebates', n)} />
                 <Input label="Sales tax rate" suffix="%" type="number" value={form.salesTaxRate ?? 0} onChange={(e) => set('salesTaxRate', +e.target.value)} />
-                <Input label="Fees (financed)" prefix="$" grouped value={form.taxableFees ?? 0} onValueChange={(n) => set('taxableFees', n)} />
+                <Input label="Fees (financed)" prefix={currencySymbol()} grouped value={form.taxableFees ?? 0} onValueChange={(n) => set('taxableFees', n)} />
               </>
             )}
           </CalcSection>

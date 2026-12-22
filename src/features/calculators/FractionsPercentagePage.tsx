@@ -1,10 +1,9 @@
 import { Hash, Percent } from 'lucide-react'
 import { CalculatorLayout } from '@/components/calculator/CalculatorLayout'
-import { CalcSection, HeroResult, KeyMetrics, Note, Panel } from '@/components/calculator/sections'
+import { CalcSection, HeroResult, KeyMetrics, Note } from '@/components/calculator/sections'
 import { Input } from '@/components/ui/Input'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { Select } from '@/components/ui/Select'
-import { MetricRow } from '@/components/ui/ResultBlock'
 import { useCalculatorPage } from './useCalculatorPage'
 import {
   calculateFractionsPercentage,
@@ -33,19 +32,23 @@ export default function FractionsPercentagePage() {
     explain: explainFractionsPercentage,
     buildTable: buildFractionsPercentageTable,
     live: true,
+    showTable: false,
     autoCalculateDelay: 500,
     getShareText: (r) => `Result: ${r.primary}`,
     renderResults: (r) => (
       <div className="calc-results">
-        <HeroResult eyebrow="RESULT" title="Result" amount={r.primary} />
-        <KeyMetrics items={[
-          { icon: <Hash aria-hidden="true" />, label: 'Mixed form', value: r.mixed },
-          { icon: <Percent aria-hidden="true" />, label: 'Decimal', value: r.decimal.toFixed(6) },
-        ]} />
-        <Panel title="Other forms">
-          <MetricRow label="Mixed form" value={r.mixed} />
-          <MetricRow label="Decimal" value={r.decimal.toFixed(6)} />
-        </Panel>
+        <HeroResult
+          eyebrow="RESULT"
+          title="Result"
+          amount={r.primary}
+          caption={r.mode === 'percentage' && r.percentageLabel ? <p className="calc-hero-caption">{r.percentageLabel}</p> : undefined}
+        />
+        {r.mode === 'fraction' && (
+          <KeyMetrics items={[
+            ...(r.mixed !== r.improper ? [{ icon: <Hash aria-hidden="true" />, label: 'Mixed number', value: r.mixed }] : []),
+            { icon: <Percent aria-hidden="true" />, label: 'Decimal', value: String(Number(r.decimal.toPrecision(10))) },
+          ]} />
+        )}
       </div>
     ),
   })

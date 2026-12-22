@@ -63,24 +63,40 @@ export function explainBlackScholes(input: BlackScholesInput, result: BlackSchol
 
 export function buildBlackScholesCharts(result: BlackScholesCalcResult): ChartData[] {
   const base = result.chartParams
-  const spotSeries = Array.from({ length: 21 }, (_, i) => {
-    const s = base.strike * 0.5 + (base.strike * i) / 10
-    const p = priceBlackScholes({ ...base, spot: s })
-    return { x: s, y: p.callPrice }
-  })
-  const volSeries = Array.from({ length: 21 }, (_, i) => {
-    const v = 0.05 + (0.5 * i) / 20
-    const p = priceBlackScholes({ ...base, volatility: v })
-    return { x: v * 100, y: p.callPrice }
-  })
-  const payoffSeries = Array.from({ length: 21 }, (_, i) => {
-    const s = base.strike * 0.5 + (base.strike * i) / 10
-    return { x: s, y: Math.max(0, s - base.strike) }
-  })
+  // Cover both the strike and the current stock price so the curve always spans today's position.
+  const low = Math.min(base.strike, base.spot) * 0.5
+  const high = Math.max(base.strike, base.spot) * 1.5
+  const spots = Array.from({ length: 41 }, (_, i) => low + ((high - low) * i) / 40)
+  const priced = spots.map((s) => ({ s, p: priceBlackScholes({ ...base, spot: s }) }))
+  const vols = Array.from({ length: 21 }, (_, i) => 0.05 + (0.5 * i) / 20)
+  const volPriced = vols.map((v) => ({ v, p: priceBlackScholes({ ...base, volatility: v }) }))
   return [
-    { type: 'line', title: 'Call value vs. stock price', valueFormat: 'currency', series: [{ name: 'Call', data: spotSeries, color: '#163B8C' }], xLabel: 'Stock price', yLabel: 'Call value' },
-    { type: 'line', title: 'Payoff at expiration', valueFormat: 'currency', series: [{ name: 'Payoff', data: payoffSeries, color: '#64748B' }], xLabel: 'Stock price', yLabel: 'Payoff' },
-    { type: 'line', title: 'Call value vs. volatility', valueFormat: 'currency', series: [{ name: 'Call', data: volSeries, color: '#163B8C' }], xLabel: 'Volatility (%)', yLabel: 'Call value' },
+    {
+      type: 'line',
+      title: 'Option value vs. stock price',
+      valueFormat: 'currency',
+      xLabel: 'Stock price',
+      yLabel: 'Option value',
+      // Solid lines are today's theoretical value; dashed lines are the payoff if it expired right now.
+      series: [
+        { name: 'Call', data: priced.map(({ s, p }) => ({ x: s, y: p.callPrice })) },
+        { name: 'Call at expiration', dashed: true, data: spots.map((s) => ({ x: s, y: Math.max(0, s - base.strike) })) },
+        { name: 'Put', data: priced.map(({ s, p }) => ({ x: s, y: p.putPrice })) },
+        { name: 'Put at expiration', dashed: true, data: spots.map((s) => ({ x: s, y: Math.max(0, base.strike - s) })) },
+      ],
+      annotations: [{ x: base.spot, label: `Current stock price` }],
+    },
+    {
+      type: 'line',
+      title: 'Option value vs. volatility',
+      valueFormat: 'currency',
+      xLabel: 'Volatility (%)',
+      yLabel: 'Option value',
+      series: [
+        { name: 'Call', data: volPriced.map(({ v, p }) => ({ x: v * 100, y: p.callPrice })) },
+        { name: 'Put', data: volPriced.map(({ v, p }) => ({ x: v * 100, y: p.putPrice })) },
+      ],
+    },
   ]
 }
 
@@ -93,10 +109,12 @@ export function buildBlackScholesTable(result: BlackScholesCalcResult): TableDat
     rows.push(
       { greek: 'Delta (call)', value: result.greeks.deltaCall.toFixed(4) },
       { greek: 'Delta (put)', value: result.greeks.deltaPut.toFixed(4) },
-      { greek: 'Gamma', value: result.greeks.gamma.toFixed(6) },
-      { greek: 'Vega', value: result.greeks.vega.toFixed(4) },
-      { greek: 'Theta (call)', value: result.greeks.thetaCall.toFixed(4) },
-      { greek: 'Rho (call)', value: result.greeks.rhoCall.toFixed(4) },
+      { greek: 'Gamma (change in delta per 1 unit of price)', value: result.greeks.gamma.toFixed(6) },
+      { greek: 'Vega (per 1 point of volatility)', value: result.greeks.vega.toFixed(4) },
+      { greek: 'Theta (call, per day)', value: result.greeks.thetaCall.toFixed(4) },
+      { greek: 'Theta (put, per day)', value: result.greeks.thetaPut.toFixed(4) },
+      { greek: 'Rho (call, per 1% rate)', value: result.greeks.rhoCall.toFixed(4) },
+      { greek: 'Rho (put, per 1% rate)', value: result.greeks.rhoPut.toFixed(4) },
     )
   }
   return {

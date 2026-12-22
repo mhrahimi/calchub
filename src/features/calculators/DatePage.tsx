@@ -1,9 +1,8 @@
 import { CalendarDays, Clock } from 'lucide-react'
 import { CalculatorLayout } from '@/components/calculator/CalculatorLayout'
-import { CalcSection, HeroResult, KeyMetrics, Note, Panel } from '@/components/calculator/sections'
+import { CalcSection, HeroResult, KeyMetrics, Note } from '@/components/calculator/sections'
 import { Input } from '@/components/ui/Input'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
-import { MetricRow } from '@/components/ui/ResultBlock'
 import { useCalculatorPage } from './useCalculatorPage'
 import { calculateDate, explainDate, buildDateTable } from '@/calculators/general/date/calculate'
 import { validateDate } from '@/calculators/general/date/validation'
@@ -15,6 +14,8 @@ const defaultInput: DateInput = {
   endDate: '2024-12-31',
 }
 
+const weekday = (iso: string) => new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', timeZone: 'UTC' })
+
 export default function DatePage() {
   const { form, set, errors, handleCalculate, layoutProps } = useCalculatorPage({
     calculatorId: 'date',
@@ -24,6 +25,7 @@ export default function DatePage() {
     explain: explainDate,
     buildTable: buildDateTable,
     live: true,
+    showTable: false,
     getShareText: (r) =>
       r.mode === 'difference'
         ? `${r.years}y ${r.months}m ${r.days}d (${r.totalDays} days)`
@@ -33,17 +35,13 @@ export default function DatePage() {
         <div className="calc-results">
           <HeroResult eyebrow="DIFFERENCE" title="Difference" amount={`${r.years}y ${r.months}m ${r.days}d`} />
           <KeyMetrics items={[
-            { icon: <CalendarDays aria-hidden="true" />, label: 'Total days', value: String(r.totalDays) },
+            { icon: <CalendarDays aria-hidden="true" />, label: 'Total days', value: (r.totalDays ?? 0).toLocaleString('en-US') },
             { icon: <Clock aria-hidden="true" />, label: 'Total weeks', value: String(r.totalWeeks) },
           ]} />
-          <Panel title="Breakdown">
-            <MetricRow label="Total days" value={String(r.totalDays)} />
-            <MetricRow label="Total weeks" value={String(r.totalWeeks)} />
-          </Panel>
         </div>
       ) : (
         <div className="calc-results">
-          <HeroResult eyebrow="RESULT DATE" title="Result date" amount={r.resultDate!} />
+          <HeroResult eyebrow="RESULT DATE" title="Result date" amount={r.resultDate!} caption={<p className="calc-hero-caption">{weekday(r.resultDate!)}</p>} />
         </div>
       ),
   })

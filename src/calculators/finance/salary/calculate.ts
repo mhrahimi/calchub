@@ -1,5 +1,5 @@
 import { TAX_CONFIG_VERSION, getRegionalConfig } from '@/tax/registry'
-import { computePayroll, PAYROLL_SOURCES } from '@/tax/engine/payroll'
+import { computePayroll, payrollWages, PAYROLL_SOURCES } from '@/tax/engine/payroll'
 import { calculateIncomeTax } from '@/calculators/tax/incomeTax/calculate'
 import type { CalculationExplanation, ChartData, TableData } from '@/calculators/types'
 import type { PayFrequency, SalaryInput, SalaryResult } from './types'
@@ -58,6 +58,8 @@ export function calculateSalary(input: SalaryInput): SalaryResult {
   const jurisdictionId = input.jurisdictionId!
   const filingStatus = input.filingStatus ?? 'single'
   const pretax = Math.max(0, input.pretaxDeductions ?? 0)
+  const retirement = Math.max(0, input.pretaxRetirement ?? 0)
+  const pretaxIncomeTax = pretax + retirement
   const year = input.taxYear ?? 2026
   const regional = getRegionalConfig(country, jurisdictionId, year)
   const regionalTaxKind: SalaryResult['regionalTaxKind'] = regional.noIncomeTax
@@ -71,16 +73,16 @@ export function calculateSalary(input: SalaryInput): SalaryResult {
     jurisdictionId,
     taxYear: year,
     grossIncome: annualGross,
-    pretaxDeductions: pretax,
+    pretaxDeductions: pretaxIncomeTax,
     filingStatus,
     useStandardDeduction: country === 'US',
   })
-  const payroll = computePayroll(country, annualGross - pretax, {
+  const payroll = computePayroll(country, payrollWages(country, annualGross, pretax), {
     filingStatus,
     jurisdictionId,
   })
 
-  const estimatedNetAnnual = round2(annualGross - pretax - tax.totalTax - payroll.total)
+  const estimatedNetAnnual = round2(annualGross - pretaxIncomeTax - tax.totalTax - payroll.total)
   const takeHomeRate = annualGross > 0 ? estimatedNetAnnual / annualGross : 0
   const bracketAnalysis = buildTaxBracketAnalysis({
     country,
@@ -88,7 +90,7 @@ export function calculateSalary(input: SalaryInput): SalaryResult {
     taxYear: year,
     filingStatus,
     annualGross,
-    pretaxDeductions: pretax,
+    pretaxDeductions: pretaxIncomeTax,
     useStandardDeduction: country === 'US',
   })
   const waterfall = [
@@ -97,6 +99,7 @@ export function calculateSalary(input: SalaryInput): SalaryResult {
     { label: 'State / provincial tax', amount: -tax.regionalTax },
     { label: 'Payroll contributions', amount: -payroll.total },
     ...(pretax > 0 ? [{ label: 'Pretax deductions', amount: -pretax }] : []),
+    ...(retirement > 0 ? [{ label: 'Pre-tax retirement', amount: -retirement }] : []),
     { label: 'Estimated net', amount: estimatedNetAnnual },
   ]
 
@@ -114,6 +117,7 @@ export function calculateSalary(input: SalaryInput): SalaryResult {
     payrollTotal: payroll.total,
     payrollLabels: payroll.labels,
     pretaxDeductions: pretax,
+    pretaxRetirement: retirement,
     takeHomeRate,
     taxableIncome: tax.taxableIncome,
     regionalTaxableIncome: tax.regionalTaxableIncome,
@@ -176,6 +180,9 @@ export function buildSalaryCharts(result: SalaryResult): ChartData[] {
     { x: 'Payroll', y: result.payrollTotal ?? 0 },
     ...(result.pretaxDeductions && result.pretaxDeductions > 0
       ? [{ x: 'Pretax deductions', y: result.pretaxDeductions }]
+      : []),
+    ...(result.pretaxRetirement && result.pretaxRetirement > 0
+      ? [{ x: 'Pre-tax retirement', y: result.pretaxRetirement }]
       : []),
     { x: 'Estimated net', y: result.estimatedNetAnnual ?? 0 },
   ].filter((s) => s.y > 0)

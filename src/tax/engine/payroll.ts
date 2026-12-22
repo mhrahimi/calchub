@@ -102,3 +102,12 @@ export function computePayroll(
   const isQuebec = options?.jurisdictionId === 'quebec' || options?.jurisdictionId === 'ca-quebec'
   return computeCanadaPayroll(annualEarnings, isQuebec)
 }
+
+/**
+ * Wages subject to employee payroll taxes. Benefit deductions (Section 125 plans) reduce US FICA wages.
+ * Pre-tax retirement contributions never do, and Canadian CPP/QPP/EI/QPIP apply to gross employment earnings.
+ */
+export function payrollWages(country: TaxCountry, gross: number, benefitDeductions = 0): number {
+  const wages = Math.max(0, gross)
+  return country === 'US' ? Math.max(0, wages - Math.max(0, benefitDeductions)) : wages
+}

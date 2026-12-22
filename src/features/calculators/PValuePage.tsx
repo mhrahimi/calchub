@@ -1,9 +1,8 @@
 import { Activity, Sigma } from 'lucide-react'
 import { CalculatorLayout } from '@/components/calculator/CalculatorLayout'
-import { CalcSection, HeroResult, KeyMetrics, Note, Panel } from '@/components/calculator/sections'
+import { CalcSection, HeroResult, KeyMetrics, Note } from '@/components/calculator/sections'
 import { Input } from '@/components/ui/Input'
 import { Select } from '@/components/ui/Select'
-import { MetricRow } from '@/components/ui/ResultBlock'
 import { useCalculatorPage } from './useCalculatorPage'
 import {
   calculatePValue,
@@ -40,6 +39,7 @@ export default function PValuePage() {
     buildCharts: buildPValueCharts,
     buildTable: buildPValueTable,
     live: true,
+    showTable: false,
     csvFilename: 'p-value-results.csv',
     getShareText: (r) =>
       r.pValue !== undefined ? `p-value: ${r.pValue.toFixed(6)}` : `CI: [${r.ciLower!.toFixed(4)}, ${r.ciUpper!.toFixed(4)}]`,
@@ -59,13 +59,9 @@ export default function PValuePage() {
           ...(r.testStatistic !== undefined ? [{ icon: <Sigma aria-hidden="true" />, label: 'Test statistic', value: r.testStatistic.toFixed(4) }] : []),
           ...(r.standardError !== undefined ? [{ icon: <Activity aria-hidden="true" />, label: 'Standard error', value: r.standardError.toFixed(4) }] : []),
           ...(r.marginOfError !== undefined ? [{ label: 'Margin of error', value: r.marginOfError.toFixed(4) }] : []),
+          ...(r.degreesOfFreedom !== undefined ? [{ label: 'Degrees of freedom', value: String(r.degreesOfFreedom) }] : []),
         ]} />
         <p className="calc-note">{r.caveat}</p>
-        <Panel title="Test details">
-          {r.testStatistic !== undefined && <MetricRow label="Test statistic" value={r.testStatistic.toFixed(4)} />}
-          {r.standardError !== undefined && <MetricRow label="Standard error" value={r.standardError.toFixed(4)} />}
-          {r.degreesOfFreedom !== undefined && <MetricRow label="df" value={String(r.degreesOfFreedom)} />}
-        </Panel>
       </div>
     ),
   })

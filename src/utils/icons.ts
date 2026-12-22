@@ -23,6 +23,7 @@ import {
   Hash,
   Calendar,
   ArrowLeftRight,
+  PieChart,
   type LucideIcon,
 } from 'lucide-react'
 import type { LucideIconName } from '@/calculators/types'
@@ -52,6 +53,7 @@ const ICON_MAP: Record<LucideIconName, LucideIcon> = {
   Hash,
   Calendar,
   ArrowLeftRight,
+  PieChart,
 }
 
 export function getIcon(name: LucideIconName): LucideIcon {
